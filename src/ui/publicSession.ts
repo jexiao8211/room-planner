@@ -61,42 +61,61 @@ export function ownKeyHeaders(): Record<string, string> {
 
 // --- Bot check ---
 
+let resolveHealth: () => void = () => {};
+/** Pending until /api/health has answered (or failed): only then are the own-key setting and bot check known. */
+const healthKnown = new Promise<void>((r) => (resolveHealth = r));
 let resolveReady: () => void = () => {};
-/** Pending until /api/health has answered: only then is it known whether a bot check is needed. */
+/** Pending until AI calls may go out: no bot check needed, or the session exchange has finished. */
 const ready = new Promise<void>((r) => (resolveReady = r));
 let decided = false;
+
+/** How long an AI call waits for health and the bot check before giving up. */
+export const SESSION_WAIT_MS = 20_000;
+
+/** The page never got ready to make AI calls (health or the bot check didn't finish in time). */
+export class SessionNotReadyError extends Error {
+  constructor() {
+    super("Please reload the page: the quick bot check didn't finish.");
+    this.name = "SessionNotReadyError";
+  }
+}
 
 function abortError(): DOMException {
   return new DOMException("The request was aborted.", "AbortError");
 }
 
 /**
- * Resolves once AI calls may go out: right away when no bot check is needed, otherwise once the session cookie is
- * set. Gives up waiting after 20 s (the server then answers with a clear error). Rejects at once on abort.
+ * Waits until an AI call may go out, then returns the headers to send with it. Health is awaited first, so whether
+ * the visitor's own key counts (the host may turn own keys off) is decided only once the host has said so; with an
+ * accepted own key the bot check is skipped, otherwise the session cookie is awaited. Rejects with
+ * SessionNotReadyError if that takes longer than `timeoutMs` in total, and with an AbortError at once on abort.
  */
-export function sessionReady(signal?: AbortSignal): Promise<void> {
+export function prepareAiCall(signal?: AbortSignal, timeoutMs = SESSION_WAIT_MS): Promise<Record<string, string>> {
   if (signal?.aborted) return Promise.reject(abortError());
-  return new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(done, 20_000);
-    const onAbort = () => {
-      cleanup();
-      reject(abortError());
-    };
-    function cleanup() {
+  return new Promise<Record<string, string>>((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => finish(() => reject(new SessionNotReadyError())), timeoutMs);
+    const onAbort = () => finish(() => reject(abortError()));
+    function finish(fn: () => void) {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
-    }
-    function done() {
-      cleanup();
-      resolve();
+      fn();
     }
     signal?.addEventListener("abort", onAbort, { once: true });
-    ready.then(done);
+    healthKnown
+      .then(() => {
+        const own = ownKeyHeaders();
+        return own["x-anthropic-key"] ? own : ready.then(() => ownKeyHeaders());
+      })
+      .then((headers) => finish(() => resolve(headers)));
   });
 }
 
 /** /api/health failed: don't hold AI calls back (they will fail with the usual offline error). */
 export function healthUnavailable(): void {
+  resolveHealth();
   resolveReady();
 }
 
@@ -124,6 +143,7 @@ export function startPublicSession(info: PublicInfo | undefined): void {
     ownKeyAllowed = allowed;
     notify();
   }
+  resolveHealth();
   if (decided) return;
   decided = true;
   if (!info?.botCheck || !info.turnstileSiteKey || typeof document === "undefined") {

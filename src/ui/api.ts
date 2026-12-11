@@ -11,7 +11,7 @@ import type {
   RoomFromPhotosResponse,
 } from "../shared/types";
 import { isConnectionLossStatus } from "./updateDecision";
-import { ownKeyHeaders, sessionReady } from "./publicSession";
+import { prepareAiCall, SessionNotReadyError } from "./publicSession";
 
 function isAbort(e: unknown): boolean {
   return e instanceof DOMException && e.name === "AbortError";
@@ -79,8 +79,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 /** An AI call: carries the visitor's own key when saved, and (hosted preview) waits for the bot check first. */
 async function postJSON<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  const own = ownKeyHeaders();
-  if (!own["x-anthropic-key"]) await sessionReady(signal);
+  let own: Record<string, string>;
+  try {
+    own = await prepareAiCall(signal);
+  } catch (e) {
+    // Same shape as the server's own "reload the page" answer, so the UI treats it as a permanent error.
+    if (e instanceof SessionNotReadyError) throw new ApiRequestError(e.message, 401);
+    throw e;
+  }
   return request<T>(path, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...own },
