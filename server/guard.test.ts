@@ -120,9 +120,16 @@ describe("PublicGuard", () => {
     g.recordUsage({ input_tokens: 0, output_tokens: 60_000 } as Anthropic.Usage); // $1.20 spent
     expect(g.quota("b").budgetLeft).toBe(true);
     expect(() => g.admit("b", "search")).toThrow(/budget is used up/);
-    expect(() => g.admit("b", "chat")).not.toThrow(); // $0.10 reserve still fits
+    expect(() => g.admit("b", "chat")).not.toThrow(); // the $0.35 chat reserve still fits
     c.advance(24 * 3600_000);
     expect(g.spentToday()).toBe(0);
+  });
+
+  it("reserves at least the most a chat or room call can bill at the default prices", () => {
+    const c = guardConfig({});
+    const maxOutput = (tokens: number) => (tokens * c.prices.output) / 1_000_000;
+    expect(c.reserveUsd.chat).toBeGreaterThanOrEqual(maxOutput(16_000)); // chat max_tokens
+    expect(c.reserveUsd.room).toBeGreaterThanOrEqual(maxOutput(32_000)); // room max_tokens
   });
 
   it("books the reservation as spent when a call is cut off mid-way", () => {

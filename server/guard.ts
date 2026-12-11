@@ -59,10 +59,14 @@ export function guardConfig(env: Env): GuardConfig {
     },
     perMinute: num(env.LIMIT_PER_MINUTE, 6),
     dailyBudgetUsd: num(env.DAILY_BUDGET_USD, 5),
+    // Held while a call runs, and booked as spent if the visitor leaves mid-call (its real usage never arrives).
+    // Sized to the most a call can bill at Opus 5.5 prices: chat is capped at 16k output tokens ($0.32) plus a
+    // cached prompt; a room at 32k output ($0.64) plus up to 3 photos. Product search has no tight ceiling (web
+    // search continuations), so $2 is about 2.4x a typical search; the Console spend limit is the hard cap.
     reserveUsd: {
-      chat: num(env.RESERVE_CHAT_USD, 0.1),
-      room: num(env.RESERVE_ROOM_USD, 0.25),
-      search: num(env.RESERVE_SEARCH_USD, 1.5),
+      chat: num(env.RESERVE_CHAT_USD, 0.35),
+      room: num(env.RESERVE_ROOM_USD, 0.75),
+      search: num(env.RESERVE_SEARCH_USD, 2),
     },
     prices: {
       input: num(env.PRICE_INPUT_PER_MTOK, 4),

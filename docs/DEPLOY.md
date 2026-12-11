@@ -53,7 +53,7 @@ limits applied).
 | `PORT` / `API_PORT` | 8787 | Port to listen on (`API_PORT` wins) |
 | `TRUST_PROXY` | none (1 in `render.yaml`) | Proxies in front of the server, so the visitor's real IP is counted. Leave unset when visitors reach the server directly, or they could fake their IP |
 | `DAILY_BUDGET_USD` | 5 | Daily spend cap on the server key |
-| `RESERVE_ROOM_USD` / `RESERVE_SEARCH_USD` / `RESERVE_CHAT_USD` | 0.25 / 1.5 / 0.1 | Held back while a call runs |
+| `RESERVE_ROOM_USD` / `RESERVE_SEARCH_USD` / `RESERVE_CHAT_USD` | 0.75 / 2 / 0.35 | Held back while a call runs, and counted as spent if the visitor leaves mid-call. Sized to the most a room or chat call can bill (its output-token cap); a search has no tight cap, so $2 is about 2.4x a typical one |
 | `PRICE_INPUT_PER_MTOK` / `PRICE_OUTPUT_PER_MTOK` | 4 / 20 | Claude Opus 5.5 prices used to count spend |
 | `PRICE_CACHE_WRITE_PER_MTOK` / `PRICE_CACHE_READ_PER_MTOK` | 5 / 0.2 | Prompt-cache prices |
 | `PRICE_PER_WEB_SEARCH` | 0.01 | Web search price per search |
