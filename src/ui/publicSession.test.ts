@@ -56,6 +56,27 @@ describe("prepareAiCall", () => {
     await expect(p).resolves.toEqual({});
   });
 
+  it("with the bot check on and own keys off, waits for the session even with a saved key", async () => {
+    const s = await load(KEY);
+    vi.stubGlobal("document", { body: { appendChild: () => {} }, createElement: () => ({ remove: () => {} }) });
+    vi.stubGlobal("window", {
+      turnstile: { render: (_el: unknown, o: { callback: (t: string) => void }) => void setTimeout(() => o.callback("tok"), 1000) },
+    });
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      sent.push(url);
+      return new Response("{}");
+    });
+    let headers: Record<string, string> | undefined;
+    void s.prepareAiCall().then((h) => (headers = h));
+    s.startPublicSession(info({ botCheck: true, turnstileSiteKey: "site", ownKey: false }));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(headers).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(600);
+    expect(sent).toEqual(["/api/session"]);
+    expect(headers).toEqual({});
+  });
+
   it("rejects when health never answers in time", async () => {
     const s = await load();
     const p = s.prepareAiCall(undefined, 5000);
