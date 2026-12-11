@@ -132,12 +132,14 @@ describe("PublicGuard", () => {
     expect(c.reserveUsd.room).toBeGreaterThanOrEqual(maxOutput(32_000)); // room max_tokens
   });
 
-  it("books the reservation as spent when a call is cut off mid-way", () => {
-    const g = guardWith({ RESERVE_ROOM_USD: "0.25" });
-    g.admit("a", "room")(true);
-    expect(g.spentToday()).toBeCloseTo(0.25, 6);
-    g.admit("a", "room")();
-    expect(g.spentToday()).toBeCloseTo(0.25, 6);
+  it("holds the reservation until released, then frees it", () => {
+    const g = guardWith({ RESERVE_ROOM_USD: "4", DAILY_BUDGET_USD: "5" });
+    const release = g.admit("a", "room");
+    expect(() => g.admit("b", "room")).toThrow(/budget is used up/);
+    release();
+    release();
+    expect(g.spentToday()).toBe(0);
+    expect(() => g.admit("b", "room")).not.toThrow();
   });
 
   it("signs sessions and rejects tampered or expired ones", () => {
@@ -246,26 +248,60 @@ describe("API in public mode", () => {
     expect((await post(proxied, "/api/rooms/from-photos", { photos: [PHOTO] }, { "x-forwarded-for": "2.2.2.2" })).status).toBe(200);
   });
 
-  it("counts a call the visitor walked away from as spent", async () => {
-    const guard = guardWith({ RESERVE_CHAT_USD: "0.1" });
+  it("lets a free call the visitor walked away from finish, and counts its real usage", async () => {
+    const guard = guardWith({});
     let started!: () => void;
     const begun = new Promise<void>((r) => (started = r));
-    const slow: AiProvider = {
-      ...mock(),
-      chat: (_req, signal) =>
-        new Promise((_resolve, reject) => {
-          started();
-          signal?.addEventListener("abort", () => reject(new HttpError(499, "aborted")));
-        }),
-    };
-    const base = await start({ env: { PUBLIC_MODE: "1" }, provider: slow, guard });
+    let finish!: () => void;
+    const gate = new Promise<void>((r) => (finish = r));
+    const stub = (async () => {
+      started();
+      await gate;
+      return new Response(chatSse(500_000, 50_000), { status: 200, headers: { "content-type": "text/event-stream" } });
+    }) as unknown as typeof fetch;
+    const base = await start({ env: { PUBLIC_MODE: "1", ANTHROPIC_API_KEY: "sk-ant-server-key-0123456789" }, guard, claude: { fetch: stub, verifyPages: false, log: () => {} } });
     const ctrl = new AbortController();
     const pending = fetch(`${base}/api/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(CHAT), signal: ctrl.signal }).catch(() => null);
     await begun;
     ctrl.abort();
     await pending;
     await new Promise((r) => setTimeout(r, 50));
-    expect(guard.spentToday()).toBeCloseTo(0.1, 6);
+    // Still running upstream: the reservation is held, nothing counted yet.
+    expect(guard.spentToday()).toBe(0);
+    finish();
+    await new Promise((r) => setTimeout(r, 100));
+    // 500k input x $4/M + 50k output x $20/M, from the real usage.
+    expect(guard.spentToday()).toBeCloseTo(3, 6);
+  });
+
+  it("still stops an own-key call when the visitor leaves", async () => {
+    let started!: () => void;
+    const begun = new Promise<void>((r) => (started = r));
+    let aborted!: () => void;
+    const wasAborted = new Promise<void>((r) => (aborted = r));
+    const slow: AiProvider = {
+      ...mock(),
+      chat: (_req, signal) =>
+        new Promise((_resolve, reject) => {
+          started();
+          signal?.addEventListener("abort", () => {
+            aborted();
+            reject(new HttpError(499, "aborted"));
+          });
+        }),
+    };
+    const base = await start({ env: { PUBLIC_MODE: "1" }, provider: mock(), ownKeyProvider: () => slow, guard: guardWith({}) });
+    const ctrl = new AbortController();
+    const pending = fetch(`${base}/api/chat`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-anthropic-key": "sk-ant-visitor-key-0123456789" },
+      body: JSON.stringify(CHAT),
+      signal: ctrl.signal,
+    }).catch(() => null);
+    await begun;
+    ctrl.abort();
+    await pending;
+    await wasAborted;
   });
 
   it("serves the built web app from STATIC_DIR, with the API still under /api", async () => {

@@ -62,6 +62,8 @@ export function ownKeyHeaders(): Record<string, string> {
 // --- Bot check ---
 
 let resolveHealth: () => void = () => {};
+/** False when /api/health failed: the host's own-key setting is unknown, so a saved key isn't sent. */
+let healthAnswered = false;
 /** Pending until /api/health has answered (or failed): only then are the own-key setting and bot check known. */
 const healthKnown = new Promise<void>((r) => (resolveHealth = r));
 let resolveReady: () => void = () => {};
@@ -106,8 +108,9 @@ export function prepareAiCall(signal?: AbortSignal, timeoutMs = SESSION_WAIT_MS)
     signal?.addEventListener("abort", onAbort, { once: true });
     healthKnown
       .then(() => {
-        const own = ownKeyHeaders();
-        return own["x-anthropic-key"] ? own : ready.then(() => ownKeyHeaders());
+        const headers = () => (healthAnswered ? ownKeyHeaders() : {});
+        const own = headers();
+        return own["x-anthropic-key"] ? own : ready.then(headers);
       })
       .then((headers) => finish(() => resolve(headers)));
   });
@@ -143,6 +146,7 @@ export function startPublicSession(info: PublicInfo | undefined): void {
     ownKeyAllowed = allowed;
     notify();
   }
+  healthAnswered = true;
   resolveHealth();
   if (decided) return;
   decided = true;

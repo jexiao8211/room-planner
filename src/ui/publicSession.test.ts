@@ -76,8 +76,8 @@ describe("prepareAiCall", () => {
     await check;
   });
 
-  it("goes ahead when health failed (the call then fails with the offline error)", async () => {
-    const s = await load();
+  it("goes ahead without the saved key when health failed (the host's key setting is unknown)", async () => {
+    const s = await load(KEY);
     const p = s.prepareAiCall();
     s.healthUnavailable();
     await expect(p).resolves.toEqual({});

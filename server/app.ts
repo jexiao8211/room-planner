@@ -92,10 +92,15 @@ export function createApp(opts: AppOptions = {}) {
   /** The visitor's own key wins over the server's provider. */
   const providerFor = (res: Response): AiProvider => (typeof res.locals.ownKey === "string" ? ownKeyProvider(res.locals.ownKey) : provider);
   /** Public-facing wording for upstream key problems (no talk of .env to visitors). */
-  const run = async <T>(res: Response, call: (p: AiProvider) => Promise<T>): Promise<T> => {
+  const run = async <T>(res: Response, call: (p: AiProvider, signal?: AbortSignal) => Promise<T>): Promise<T> => {
     const own = typeof res.locals.ownKey === "string";
+    // A free preview call runs to the end even if the visitor leaves: an aborted stream never reports its usage,
+    // and the budget must count what Anthropic bills. Everything else stops when the visitor goes away.
+    const free = !!guard && !own;
+    const pending = call(providerFor(res), free ? undefined : abortOnClose(res));
+    if (free) res.locals.freeCall = pending;
     try {
-      return await call(providerFor(res));
+      return await pending;
     } catch (err) {
       if (publicMode && err instanceof HttpError && /\((401|403)\)/.test(err.message)) {
         if (!own) console.error(`[api] server key problem: ${err.message}`);
@@ -140,7 +145,7 @@ export function createApp(opts: AppOptions = {}) {
   app.post("/api/rooms/from-photos", ...guarded("room"), async (req, res) => {
     const parsed = RoomFromPhotosRequestSchema.safeParse(req.body);
     if (!parsed.success) throw new HttpError(400, zodMessage(parsed.error));
-    const result = await run(res, (p) => p.roomFromPhotos(parsed.data as RoomFromPhotosRequest, abortOnClose(res)));
+    const result = await run(res, (p, signal) => p.roomFromPhotos(parsed.data as RoomFromPhotosRequest, signal));
     res.json(result);
   });
 
@@ -150,7 +155,7 @@ export function createApp(opts: AppOptions = {}) {
     // "under $200" / "hanging lamp" in the text count as filters when the form fields are empty.
     const data = parsed.data as ProductSearchRequest;
     const request = data.exactFilters ? data : withInferredFilters(data);
-    const result = await run(res, (p) => p.searchProducts(request, abortOnClose(res)));
+    const result = await run(res, (p, signal) => p.searchProducts(request, signal));
     // Never offer a listing the client asked to leave out (the product it wants alternatives to).
     const excluded = new Set((request.excludeUrls ?? []).map(cleanUrl).filter(Boolean));
     if (excluded.size) result.candidates = result.candidates.filter((c) => !excluded.has(cleanUrl(c.url)));
@@ -160,7 +165,7 @@ export function createApp(opts: AppOptions = {}) {
   app.post("/api/chat", ...guarded("chat"), async (req, res) => {
     const parsed = ChatRequestSchema.safeParse(req.body);
     if (!parsed.success) throw new HttpError(400, zodMessage(parsed.error));
-    const result = await run(res, (p) => p.chat(parsed.data as ChatRequest, abortOnClose(res)));
+    const result = await run(res, (p, signal) => p.chat(parsed.data as ChatRequest, signal));
     res.json(result);
   });
 

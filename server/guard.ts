@@ -59,10 +59,11 @@ export function guardConfig(env: Env): GuardConfig {
     },
     perMinute: num(env.LIMIT_PER_MINUTE, 6),
     dailyBudgetUsd: num(env.DAILY_BUDGET_USD, 5),
-    // Held while a call runs, and booked as spent if the visitor leaves mid-call (its real usage never arrives).
-    // Sized to the most a call can bill at Opus 5.5 prices: chat is capped at 16k output tokens ($0.32) plus a
-    // cached prompt; a room at 32k output ($0.64) plus up to 3 photos. Product search has no tight ceiling (web
-    // search continuations), so $2 is about 2.4x a typical search; the Console spend limit is the hard cap.
+    // Held against the budget while a call runs, so parallel calls can't all start on the last dollars; when the
+    // call ends its real billed usage is counted instead. Free calls run to the end even if the visitor leaves, so
+    // every one is reconciled against real usage. Sizes: chat is capped at 16k output tokens ($0.32) plus a cached
+    // prompt; a room at 32k output ($0.64) plus up to 3 photos; product search has no tight ceiling (web search
+    // continuations), so $2 is about 2.4x a typical search.
     reserveUsd: {
       chat: num(env.RESERVE_CHAT_USD, 0.35),
       room: num(env.RESERVE_ROOM_USD, 0.75),
@@ -183,12 +184,11 @@ export class PublicGuard {
   }
 
   /**
-   * Admit one free call or throw a 429. Returns a release function to call when the call ends: it frees the
-   * reservation, or with `charge` books it as spent (for calls cut off mid-way, whose real usage never arrives
-   * although Anthropic bills the tokens already generated). The daily count is spent on admission, so failed calls
-   * still count (keeps abuse cheap).
+   * Admit one free call or throw a 429. Returns a release function to call once the call has ended and its real
+   * usage has been recorded: it frees the reservation. The daily count is spent on admission, so failed calls still
+   * count (keeps abuse cheap).
    */
-  admit(visitor: string, op: AiOp): (charge?: boolean) => void {
+  admit(visitor: string, op: AiOp): () => void {
     this.rollDay();
     const t = this.now();
     const window = (this.recent.get(visitor) ?? []).filter((s) => t - s < 60_000);
@@ -210,14 +210,10 @@ export class PublicGuard {
     this.counts.set(visitor, used);
     this.reservedUsd += reserve;
     let released = false;
-    return (charge = false) => {
+    return () => {
       if (released) return;
       released = true;
       this.reservedUsd = Math.max(0, this.reservedUsd - reserve);
-      if (charge) {
-        this.rollDay();
-        this.spentUsd += reserve;
-      }
     };
   }
 
@@ -281,8 +277,9 @@ export function visitorOf(req: Request): string {
 
 /**
  * Express middleware for one AI route. Own-key requests pass straight through (res.locals.ownKey is set for the
- * route). Free requests need a session (when the bot check is on) and a slot from admit(); the slot is released
- * when the response closes.
+ * route). Free requests need a session (when the bot check is on) and a slot from admit(). The slot is released
+ * when the response has closed and the upstream call (res.locals.freeCall, set by the route) has ended, so its real
+ * usage is already counted by then.
  */
 export function guardRoute(guard: PublicGuard, op: AiOp): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -295,8 +292,11 @@ export function guardRoute(guard: PublicGuard, op: AiOp): RequestHandler {
       throw new HttpError(401, "Please reload the page: the quick bot check didn't finish.");
     }
     const release = guard.admit(visitorOf(req), op);
-    // Closed before the answer was fully sent = the visitor left mid-call: count the reservation as spent.
-    res.on("close", () => release(!res.writableFinished));
+    res.on("close", () => {
+      const call = res.locals.freeCall as Promise<unknown> | undefined;
+      if (call) call.then(() => release(), () => release());
+      else release();
+    });
     next();
   };
 }
