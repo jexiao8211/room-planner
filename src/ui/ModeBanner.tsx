@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { HealthResponse, PublicInfo, QuotaResponse } from "../shared/types";
 import { getHealth, getQuota, isAbort } from "./api";
-import { getOwnKey, onOwnKeyChange, setOwnKey, startPublicSession } from "./publicSession";
+import { getOwnKey, getSavedOwnKey, healthUnavailable, onOwnKeyChange, setOwnKey, startPublicSession } from "./publicSession";
 
 type Health =
   | { state: "loading" }
@@ -20,17 +20,21 @@ function useHealth(): [Health, () => void] {
         setHealth({ state: "ok", mode: h.mode, provider: h.provider, public: h.public });
       })
       .catch((e) => {
-        if (!isAbort(e)) setHealth({ state: "offline" });
+        if (isAbort(e)) return;
+        healthUnavailable();
+        setHealth({ state: "offline" });
       });
     return () => ctrl.abort();
   }, [attempt]);
   return [health, () => setAttempt((a) => a + 1)];
 }
 
-function useOwnKey(): string {
-  const [key, setKey] = useState(getOwnKey);
-  useEffect(() => onOwnKeyChange(() => setKey(getOwnKey())), []);
-  return key;
+/** The own key in effect (saved and accepted by the host), plus whether one is saved at all. */
+function useOwnKey(): { key: string; saved: boolean } {
+  const read = () => ({ key: getOwnKey(), saved: Boolean(getSavedOwnKey()) });
+  const [state, setState] = useState(read);
+  useEffect(() => onOwnKeyChange(() => setState(read())), []);
+  return state;
 }
 
 export function ModeBanner() {
@@ -83,7 +87,7 @@ export function ModeBanner() {
 
 /** The hosted preview: what's free today, the privacy line, and the own-key box. */
 function PublicBanner({ info, mock }: { info: PublicInfo; mock: boolean }) {
-  const ownKey = useOwnKey();
+  const { key: ownKey, saved: keySaved } = useOwnKey();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [quota, setQuota] = useState<QuotaResponse | null>(null);
@@ -167,6 +171,11 @@ function PublicBanner({ info, mock }: { info: PublicInfo; mock: boolean }) {
         {free}
         {!collapsed && !mock && " Your photos go to Claude to build the room and aren't stored; your plan stays in this browser."}
       </span>
+      {!info.ownKey && keySaved && (
+        <button className="banner-btn" onClick={() => setOwnKey("")} title="This site no longer accepts visitors' own keys">
+          Remove saved key
+        </button>
+      )}
       {info.ownKey && (
         <button className="banner-btn" onClick={() => setEditing(true)} data-testid="own-key-btn">
           {mock ? "Use my API key for real results" : "Use my own API key"}

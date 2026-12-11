@@ -80,7 +80,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 /** An AI call: carries the visitor's own key when saved, and (hosted preview) waits for the bot check first. */
 async function postJSON<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   const own = ownKeyHeaders();
-  if (!own["x-anthropic-key"]) await sessionReady();
+  if (!own["x-anthropic-key"]) await sessionReady(signal);
   return request<T>(path, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...own },

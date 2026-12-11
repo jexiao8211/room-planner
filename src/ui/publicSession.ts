@@ -7,6 +7,8 @@ import type { PublicInfo } from "../shared/types";
 
 const OWN_KEY_STORAGE = "room-planner:own-anthropic-key";
 const listeners = new Set<() => void>();
+/** Whether the host accepts visitors' own keys (from /api/health; true until it says otherwise). */
+let ownKeyAllowed = true;
 
 function storage(): Storage | null {
   try {
@@ -16,7 +18,17 @@ function storage(): Storage | null {
   }
 }
 
+function notify(): void {
+  for (const fn of listeners) fn();
+}
+
+/** The saved key, or "" (also "" when the host has turned own keys off). */
 export function getOwnKey(): string {
+  return ownKeyAllowed ? (storage()?.getItem(OWN_KEY_STORAGE) ?? "") : "";
+}
+
+/** The saved key whether or not the host accepts it (so it can still be removed). */
+export function getSavedOwnKey(): string {
   return storage()?.getItem(OWN_KEY_STORAGE) ?? "";
 }
 
@@ -25,15 +37,23 @@ export function setOwnKey(key: string): void {
   const k = key.trim();
   if (k) s?.setItem(OWN_KEY_STORAGE, k);
   else s?.removeItem(OWN_KEY_STORAGE);
-  for (const fn of listeners) fn();
+  notify();
 }
 
+/** Same-tab changes, plus changes made in another tab (the `storage` event). */
 export function onOwnKeyChange(fn: () => void): () => void {
   listeners.add(fn);
-  return () => listeners.delete(fn);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === OWN_KEY_STORAGE || e.key === null) fn();
+  };
+  if (typeof window !== "undefined") window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(fn);
+    if (typeof window !== "undefined") window.removeEventListener("storage", onStorage);
+  };
 }
 
-/** Headers for an AI request: the own key when one is saved. */
+/** Headers for an AI request: the own key when one is saved and the host accepts it. */
 export function ownKeyHeaders(): Record<string, string> {
   const k = getOwnKey();
   return k ? { "x-anthropic-key": k } : {};
@@ -41,12 +61,43 @@ export function ownKeyHeaders(): Record<string, string> {
 
 // --- Bot check ---
 
-let ready: Promise<void> = Promise.resolve();
-let started = false;
+let resolveReady: () => void = () => {};
+/** Pending until /api/health has answered: only then is it known whether a bot check is needed. */
+const ready = new Promise<void>((r) => (resolveReady = r));
+let decided = false;
 
-/** Resolves once the session cookie is set (immediately when no bot check is needed). Gives up after 20 s. */
-export function sessionReady(): Promise<void> {
-  return Promise.race([ready, new Promise<void>((r) => setTimeout(r, 20_000))]);
+function abortError(): DOMException {
+  return new DOMException("The request was aborted.", "AbortError");
+}
+
+/**
+ * Resolves once AI calls may go out: right away when no bot check is needed, otherwise once the session cookie is
+ * set. Gives up waiting after 20 s (the server then answers with a clear error). Rejects at once on abort.
+ */
+export function sessionReady(signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(abortError());
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(done, 20_000);
+    const onAbort = () => {
+      cleanup();
+      reject(abortError());
+    };
+    function cleanup() {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    }
+    function done() {
+      cleanup();
+      resolve();
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
+    ready.then(done);
+  });
+}
+
+/** /api/health failed: don't hold AI calls back (they will fail with the usual offline error). */
+export function healthUnavailable(): void {
+  resolveReady();
 }
 
 interface TurnstileApi {
@@ -66,27 +117,40 @@ function loadTurnstile(): Promise<TurnstileApi> {
   });
 }
 
-/** Start the bot check once, when /api/health says the server wants one. */
+/** Called with /api/health's `public` block (undefined when running locally). Runs the bot check if one is needed. */
 export function startPublicSession(info: PublicInfo | undefined): void {
-  if (started || !info?.botCheck || !info.turnstileSiteKey || typeof document === "undefined") return;
-  started = true;
+  const allowed = info ? info.ownKey : true;
+  if (allowed !== ownKeyAllowed) {
+    ownKeyAllowed = allowed;
+    notify();
+  }
+  if (decided) return;
+  decided = true;
+  if (!info?.botCheck || !info.turnstileSiteKey || typeof document === "undefined") {
+    resolveReady();
+    return;
+  }
   const siteKey = info.turnstileSiteKey;
-  ready = (async () => {
+  (async () => {
     const api = await loadTurnstile();
     const box = document.createElement("div");
     box.className = "turnstile-box";
     document.body.appendChild(box);
-    const token = await new Promise<string>((resolve, reject) => {
-      api.render(box, {
-        sitekey: siteKey,
-        appearance: "interaction-only",
-        callback: resolve,
-        "error-callback": () => reject(new Error("Bot check failed")),
+    try {
+      const token = await new Promise<string>((resolve, reject) => {
+        api.render(box, {
+          sitekey: siteKey,
+          appearance: "interaction-only",
+          callback: resolve,
+          "error-callback": () => reject(new Error("Bot check failed")),
+        });
       });
-    });
-    await fetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
-    box.remove();
-  })().catch(() => {
+      await fetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+    } finally {
+      box.remove();
+    }
+  })()
     // The server answers AI calls with a clear "reload the page" error if the cookie never arrived.
-  });
+    .catch(() => {})
+    .finally(resolveReady);
 }

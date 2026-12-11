@@ -125,6 +125,14 @@ describe("PublicGuard", () => {
     expect(g.spentToday()).toBe(0);
   });
 
+  it("books the reservation as spent when a call is cut off mid-way", () => {
+    const g = guardWith({ RESERVE_ROOM_USD: "0.25" });
+    g.admit("a", "room")(true);
+    expect(g.spentToday()).toBeCloseTo(0.25, 6);
+    g.admit("a", "room")();
+    expect(g.spentToday()).toBeCloseTo(0.25, 6);
+  });
+
   it("signs sessions and rejects tampered or expired ones", () => {
     const c = clock();
     const g = guardWith({ SESSION_SECRET: "s", SESSION_HOURS: "1" }, c.now);
@@ -218,6 +226,39 @@ describe("API in public mode", () => {
     expect(res.status).toBe(200);
     // 500k input x $4/M + 50k output x $20/M
     expect(guard.spentToday()).toBeCloseTo(3, 6);
+  });
+
+  it("ignores X-Forwarded-For unless TRUST_PROXY says a proxy is in front", async () => {
+    const direct = await start({ env: { PUBLIC_MODE: "1" }, provider: mock(), guard: guardWith({ LIMIT_ROOM_PER_DAY: "1" }) });
+    expect((await post(direct, "/api/rooms/from-photos", { photos: [PHOTO] }, { "x-forwarded-for": "1.1.1.1" })).status).toBe(200);
+    // A new spoofed address doesn't buy a fresh allowance.
+    expect((await post(direct, "/api/rooms/from-photos", { photos: [PHOTO] }, { "x-forwarded-for": "2.2.2.2" })).status).toBe(429);
+
+    const proxied = await start({ env: { PUBLIC_MODE: "1", TRUST_PROXY: "1" }, provider: mock(), guard: guardWith({ LIMIT_ROOM_PER_DAY: "1" }) });
+    expect((await post(proxied, "/api/rooms/from-photos", { photos: [PHOTO] }, { "x-forwarded-for": "1.1.1.1" })).status).toBe(200);
+    expect((await post(proxied, "/api/rooms/from-photos", { photos: [PHOTO] }, { "x-forwarded-for": "2.2.2.2" })).status).toBe(200);
+  });
+
+  it("counts a call the visitor walked away from as spent", async () => {
+    const guard = guardWith({ RESERVE_CHAT_USD: "0.1" });
+    let started!: () => void;
+    const begun = new Promise<void>((r) => (started = r));
+    const slow: AiProvider = {
+      ...mock(),
+      chat: (_req, signal) =>
+        new Promise((_resolve, reject) => {
+          started();
+          signal?.addEventListener("abort", () => reject(new HttpError(499, "aborted")));
+        }),
+    };
+    const base = await start({ env: { PUBLIC_MODE: "1" }, provider: slow, guard });
+    const ctrl = new AbortController();
+    const pending = fetch(`${base}/api/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(CHAT), signal: ctrl.signal }).catch(() => null);
+    await begun;
+    ctrl.abort();
+    await pending;
+    await new Promise((r) => setTimeout(r, 50));
+    expect(guard.spentToday()).toBeCloseTo(0.1, 6);
   });
 
   it("serves the built web app from STATIC_DIR, with the API still under /api", async () => {

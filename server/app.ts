@@ -76,7 +76,7 @@ export function createApp(opts: AppOptions = {}) {
   const app = express();
   app.disable("x-powered-by");
   if (publicMode) {
-    // Behind the host's proxy (Render, Fly, Cloudflare): count visitors by their real IP, not the proxy's.
+    // Behind the host's proxy (TRUST_PROXY=1 on Render, Fly): count visitors by their real IP, not the proxy's.
     app.set("trust proxy", trustProxySetting(env.TRUST_PROXY));
     app.use((_req, res, next) => {
       res.setHeader("X-Content-Type-Options", "nosniff");
@@ -205,13 +205,16 @@ function buildGuard(env: Record<string, string | undefined>): PublicGuard {
   return guard;
 }
 
-/** TRUST_PROXY: a hop count (default 1, one proxy in front), or "true"/"false". */
-function trustProxySetting(v: string | undefined): number | boolean {
+/**
+ * TRUST_PROXY: how many proxies sit in front of the server (a hop count, or "true"/"false"). Default: none, so a
+ * client that reaches the server directly can't pick its own IP with X-Forwarded-For. Hosts with a load balancer
+ * (Render, Fly) set it to 1.
+ */
+export function trustProxySetting(v: string | undefined): number | boolean {
   const raw = (v ?? "").trim().toLowerCase();
   if (raw === "true") return true;
-  if (raw === "false") return false;
   const n = Number(raw);
-  return raw && Number.isInteger(n) && n >= 0 ? n : 1;
+  return raw && Number.isInteger(n) && n >= 0 ? n : false;
 }
 
 function describeError(err: unknown): { status: number; message: string } {

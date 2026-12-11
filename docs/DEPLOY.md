@@ -32,13 +32,13 @@ spend limit on the key's workspace in the Anthropic Console**: that is the hard 
    Cloudflare's proxy ends requests after 100 seconds and a product search takes about 2 minutes.
 
 Any host that runs a Docker image works the same way (Fly.io, Railway, Cloud Run): build the `Dockerfile`, set the
-same variables, and route traffic to port 8080 (or set `PORT`).
+same variables (with `TRUST_PROXY=1` behind the host's load balancer), and route traffic to port 8080 (or set `PORT`).
 
 ## Run the public build on your computer
 
 ```bash
 npm run build
-PUBLIC_MODE=1 STATIC_DIR=dist PORT=8080 npx tsx server/index.ts
+PUBLIC_MODE=1 STATIC_DIR=dist API_PORT=8080 npx tsx server/index.ts
 ```
 
 Open http://localhost:8080. Leave out `ANTHROPIC_API_KEY` for the demo, or set it to try real calls (with your own
@@ -51,7 +51,7 @@ limits applied).
 | `PUBLIC_MODE` | off (on in Docker) | Turn on the protections above |
 | `STATIC_DIR` | unset (`dist` in Docker) | Serve the built web app from this folder |
 | `PORT` / `API_PORT` | 8787 | Port to listen on (`API_PORT` wins) |
-| `TRUST_PROXY` | 1 | Proxies in front of the server, so the visitor's real IP is counted |
+| `TRUST_PROXY` | none (1 in `render.yaml`) | Proxies in front of the server, so the visitor's real IP is counted. Leave unset when visitors reach the server directly, or they could fake their IP |
 | `DAILY_BUDGET_USD` | 5 | Daily spend cap on the server key |
 | `RESERVE_ROOM_USD` / `RESERVE_SEARCH_USD` / `RESERVE_CHAT_USD` | 0.25 / 1.5 / 0.1 | Held back while a call runs |
 | `PRICE_INPUT_PER_MTOK` / `PRICE_OUTPUT_PER_MTOK` | 4 / 20 | Claude Opus 5.5 prices used to count spend |
