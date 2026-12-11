@@ -37,6 +37,8 @@ export interface ClaudeProviderOptions {
   verifyPages?: boolean;
   /** Where skipped chat actions are logged. Defaults to console.log. */
   log?: (line: string) => void;
+  /** Called with the token usage of every Messages API response (public mode counts spend with it). */
+  onUsage?: (usage: Anthropic.Usage) => void;
 }
 
 /**
@@ -86,6 +88,7 @@ export function createClaudeProvider(apiKey: string, opts: ClaudeProviderOptions
         { signal },
       )
       .finalMessage();
+    opts.onUsage?.(msg.usage);
     assertNotRefused(msg, what.name);
     if (msg.stop_reason === "max_tokens") throw new HttpError(502, what.truncated);
     const text = msg.content
@@ -160,6 +163,7 @@ export function createClaudeProvider(apiKey: string, opts: ClaudeProviderOptions
           { signal },
         )
         .finalMessage();
+      opts.onUsage?.(msg.usage);
       assertNotRefused(msg, "product search");
       responses.push(msg);
       if (msg.stop_reason !== "pause_turn") break;

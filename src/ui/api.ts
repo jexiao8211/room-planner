@@ -6,10 +6,12 @@ import type {
   PhotoInput,
   ProductSearchRequest,
   ProductSearchResponse,
+  QuotaResponse,
   RoomFromPhotosRequest,
   RoomFromPhotosResponse,
 } from "../shared/types";
 import { isConnectionLossStatus } from "./updateDecision";
+import { ownKeyHeaders, sessionReady } from "./publicSession";
 
 function isAbort(e: unknown): boolean {
   return e instanceof DOMException && e.name === "AbortError";
@@ -55,7 +57,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     res = await fetch(path, init);
   } catch (e) {
     if (isAbort(e)) throw e;
-    throw new ConnectionLostError("Can't reach the API server — is it running? (npm run dev)", null);
+    throw new ConnectionLostError(import.meta.env.DEV ? "Can't reach the API server — is it running? (npm run dev)" : "Can't reach the server. Check your connection and try again.", null);
   }
   if (!res.ok) {
     let message = `Request failed (${res.status}${res.statusText ? ` ${res.statusText}` : ""})`;
@@ -75,10 +77,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await res.json()) as T;
 }
 
-function postJSON<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+/** An AI call: carries the visitor's own key when saved, and (hosted preview) waits for the bot check first. */
+async function postJSON<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const own = ownKeyHeaders();
+  if (!own["x-anthropic-key"]) await sessionReady();
   return request<T>(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...own },
     body: JSON.stringify(body),
     signal,
   });
@@ -86,6 +91,11 @@ function postJSON<T>(path: string, body: unknown, signal?: AbortSignal): Promise
 
 export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return request<HealthResponse>("/api/health", { signal });
+}
+
+/** Free calls left today for this visitor (hosted preview only). */
+export function getQuota(signal?: AbortSignal): Promise<QuotaResponse> {
+  return request<QuotaResponse>("/api/quota", { signal });
 }
 
 export function roomFromPhotos(req: RoomFromPhotosRequest, signal?: AbortSignal): Promise<RoomFromPhotosResponse> {

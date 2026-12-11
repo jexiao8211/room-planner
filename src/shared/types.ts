@@ -228,6 +228,26 @@ export interface HealthResponse {
   mode: "live" | "mock";
   /** (Additive) Which backend serves the AI calls: an API key, the Claude subscription (Agent SDK), or demo data. */
   provider?: "api" | "subscription" | "mock";
+  /** (Additive) Present when the server is a hosted public preview (PUBLIC_MODE=1). */
+  public?: PublicInfo;
+}
+
+/** The hosted preview's rules, for the banner and the bot check. */
+export interface PublicInfo {
+  /** True when AI calls need a session from POST /api/session (Cloudflare Turnstile). */
+  botCheck: boolean;
+  turnstileSiteKey?: string;
+  /** True when visitors may use their own Anthropic API key (x-anthropic-key header). */
+  ownKey: boolean;
+  /** Free calls per visitor per UTC day. */
+  limits: { chat: number; room: number; search: number };
+}
+
+/** GET /api/quota (public mode). */
+export interface QuotaResponse {
+  remaining: { chat: number; room: number; search: number };
+  limits: { chat: number; room: number; search: number };
+  budgetLeft: boolean;
 }
 
 export interface ApiError {
