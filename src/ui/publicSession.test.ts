@@ -65,6 +65,7 @@ describe("prepareAiCall", () => {
     const sent: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => {
       sent.push(url);
+      await new Promise((r) => setTimeout(r, 500)); // slow session response
       return new Response("{}");
     });
     let headers: Record<string, string> | undefined;
@@ -73,7 +74,10 @@ describe("prepareAiCall", () => {
     await vi.advanceTimersByTimeAsync(500);
     expect(headers).toBeUndefined();
     await vi.advanceTimersByTimeAsync(600);
+    // Turnstile done, POST /api/session still pending: the AI call keeps waiting.
     expect(sent).toEqual(["/api/session"]);
+    expect(headers).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(500);
     expect(headers).toEqual({});
   });
 
