@@ -388,6 +388,28 @@ button.seg-btn:hover {
 .banner-btn:hover {
   background: #fff;
 }
+.banner-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.banner-input {
+  width: 220px;
+  border: 1px solid #cfcff6;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-family: inherit;
+}
+.banner a {
+  color: inherit;
+}
+/* Cloudflare Turnstile: invisible unless it needs a click, then a small box in the corner. */
+.turnstile-box {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 1000;
+}
 
 /* ---------- Sidebar ---------- */
 .sidebar {

@@ -1,0 +1,30 @@
+# Render Blueprint: New > Blueprint in the Render dashboard, pick this repo. See docs/DEPLOY.md.
+services:
+  - type: web
+    name: room-planner
+    runtime: docker
+    # Starter keeps the server awake. The free plan sleeps when idle, takes about a minute to wake up, and resets
+    # the in-memory daily limits each time it does.
+    plan: starter
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TURNSTILE_SITE_KEY
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      # Render's load balancer is the one proxy in front: count visitors by the IP it reports.
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DAILY_BUDGET_USD
+        value: "5"
+      - key: LIMIT_CHAT_PER_DAY
+        value: "30"
+      - key: LIMIT_ROOM_PER_DAY
+        value: "5"
+      - key: LIMIT_SEARCH_PER_DAY
+        value: "3"

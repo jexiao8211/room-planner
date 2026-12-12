@@ -25,6 +25,7 @@ Claude API / Claude Agent SDK · Vitest · Playwright
   - [Use your Claude subscription (no API key)](#use-your-claude-subscription-no-api-key)
   - [Demo mode](#demo-mode)
   - [Everyday use: a stable release that updates itself](#everyday-use-a-stable-release-that-updates-itself)
+  - [Hosting it for other people](#hosting-it-for-other-people)
 - [Using the app](#using-the-app)
   - [Chat](#chat)
   - [Building the room](#building-the-room)
@@ -124,6 +125,12 @@ sign in.
 
 Set `MOCK_AI=1` (or `AI_PROVIDER=mock`) and the API serves realistic mock data instead of calling Claude. A
 **Demo mode** banner shows at the top of the app. The E2E tests run in this mode (the Playwright config forces it).
+
+### Hosting it for other people
+
+`PUBLIC_MODE=1` turns the server into a public preview: per-visitor daily limits, a daily spend cap from real token
+usage, a Cloudflare Turnstile bot check, and an option for visitors to use their own Anthropic API key. One
+container serves the app and the API (`Dockerfile`, `render.yaml`). Steps and settings: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ### Everyday use: a stable release that updates itself
 
