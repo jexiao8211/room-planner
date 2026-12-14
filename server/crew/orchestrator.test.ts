@@ -885,9 +885,13 @@ describe("runCrew: building to the lead's floor plan", () => {
 
   it("every kept piece reaches its planned place, also when the lead's first moves are more than one call takes", async () => {
     // Eleven stools along the south side, each to be turned and moved 40 cm north: 22 actions, and a call takes 20.
-    const stools = Array.from({ length: 11 }, (_, i) => kept(`u_stool${i}`, `Stool ${i + 1}`, -2.6 + 0.5 * i, 1.6, { w: 0.3, h: 0.45, d: 0.3 }));
-    const pieces = stools.map((st) => piece(st.name, st.position.x < 0 ? "Sleep zone" : "Work corner", st.position.x, 1.2, 0.3, 0.3, { rotationDeg: 90, existingId: st.id }));
-    const { events } = await play(onPlan({ ...PLAN, pieces: [BED, DESK, ...pieces] }), { items: stools });
+    const stools = Array.from({ length: 11 }, (_, i) => kept(`u_stool${i}`, `Stool ${i + 1}`, (-15 + 3 * i) / 10, 1.6, { w: 0.25, h: 0.45, d: 0.25 }));
+    const pieces = stools.map((st) => piece(st.name, st.position.x < 0 ? "Sleep zone" : "Work corner", st.position.x, 1.2, 0.25, 0.25, { rotationDeg: 90, existingId: st.id }));
+    const { plans, onEvent } = plansAsSent();
+    const { events } = await play(onPlan({ ...PLAN, pieces: [BED, DESK, ...pieces] }), { items: stools, onEvent });
+    // Moving them in two calls changes nothing on the floor plan: it is sent once, and every stool keeps its drawn place.
+    expect(plans).toHaveLength(1);
+    expect(plans[0].pieces?.filter((p) => p.existingId).map((p) => [p.existingId, p.x, p.z, p.rotationDeg])).toEqual(stools.map((st) => [st.id, st.position.x, 1.2, 90]));
     const after = lastScene(events)!.items.filter((it) => it.id.startsWith("u_stool"));
     expect(after).toHaveLength(11);
     for (const it of after) {
