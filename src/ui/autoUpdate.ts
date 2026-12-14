@@ -116,7 +116,7 @@ export function reloadNow(): void {
   window.location.reload();
 }
 
-const TABS: SidebarTab[] = ["chat", "room", "add", "find"];
+const TABS: SidebarTab[] = ["chat", "room", "add", "find", "crew"];
 const isVec = (v: unknown): v is [number, number, number] => Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === "number" && Number.isFinite(n));
 
 /** Call once before the first render: brings back the tab, selection and camera saved by reloadNow(). */

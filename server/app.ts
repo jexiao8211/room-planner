@@ -9,6 +9,7 @@ import { HttpError } from "./errors";
 import { ChatRequestSchema, ProductSearchRequestSchema, RoomFromPhotosRequestSchema, zodMessage } from "./schemas";
 import { withInferredFilters } from "../src/lib/queryFilters";
 import { cleanUrl } from "./sanitize";
+import { crewRouter } from "./crew/routes";
 
 export interface AppOptions {
   /** Environment to read AI_PROVIDER / ANTHROPIC_API_KEY / MOCK_AI from. Defaults to process.env. */
@@ -80,6 +81,8 @@ export function createApp(opts: AppOptions = {}) {
     const result = await provider.chat(parsed.data as ChatRequest, abortOnClose(res));
     res.json(result);
   });
+
+  app.use(crewRouter({ provider, env: opts.env }));
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Not found" } satisfies ApiError);

@@ -12,7 +12,7 @@ import { useVersions } from "../state/versions";
 import { downscaleImage, isAbort, isConnectionLost, roomFromPhotos, searchProducts } from "./api";
 import { explainInterruption } from "./updateCheck";
 
-export type SidebarTab = "chat" | "room" | "add" | "find";
+export type SidebarTab = "chat" | "room" | "add" | "find" | "crew";
 /** What a known length refers to when the "What" box is left empty (it is also the box's placeholder). */
 export const DEFAULT_KNOWN_LABEL = "ceiling height";
 /** Suggestions for the "What" box (anything else can be typed too). */

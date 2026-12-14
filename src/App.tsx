@@ -8,6 +8,7 @@ import { ModeBanner } from "./ui/ModeBanner";
 import { UpdateBar } from "./ui/UpdateBar";
 import { PreviewChip } from "./ui/PreviewChip";
 import { SceneErrorBoundary } from "./ui/SceneErrorBoundary";
+import { CrewDock } from "./ui/crew/CrewDock";
 import { formatLength } from "./lib/units";
 
 export default function App() {
@@ -39,6 +40,7 @@ export default function App() {
             <Scene />
           </SceneErrorBoundary>
           <ViewportOverlay />
+          <CrewDock />
         </main>
         {hasSelection ? <Inspector /> : null}
       </div>

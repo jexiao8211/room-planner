@@ -6,12 +6,16 @@ import { AddTab } from "./AddTab";
 import { FindTab } from "./FindTab";
 import { ChatPanel } from "./chat/ChatPanel";
 import { useChat } from "./chat/chatStore";
+import { CrewTab } from "./crew/CrewTab";
+import { useCrew } from "./crew/crewStore";
+import { isCrewWorking } from "./crew/crewReducer";
 
 const TABS: { key: SidebarTab; label: string; testId: string }[] = [
   { key: "chat", label: "Chat", testId: "tab-chat" },
   { key: "room", label: "Room", testId: "tab-room" },
   { key: "add", label: "Add", testId: "tab-add" },
   { key: "find", label: "Find online", testId: "tab-find" },
+  { key: "crew", label: "Crew", testId: "tab-crew" },
 ];
 
 export function Sidebar() {
@@ -22,6 +26,7 @@ export function Sidebar() {
   const searching = useUI((s) => s.search.status === "running");
   const building = useUI((s) => s.build.status === "running");
   const thinking = useChat((s) => s.pending != null);
+  const crewWorking = useCrew((s) => isCrewWorking(s.view));
 
   const onKeyDown = (e: KeyboardEvent) => {
     const i = TABS.findIndex((t) => t.key === tab);
@@ -33,6 +38,7 @@ export function Sidebar() {
     if (key === "chat" && thinking) return <span className="tab-dot" title="Thinking…" />;
     if (key === "room" && building) return <span className="tab-dot" title="Building…" />;
     if (key === "find" && searching) return <span className="tab-dot" title="Searching…" />;
+    if (key === "crew" && crewWorking) return <span className="tab-dot" title="The crew is working…" />;
     if (key === "add" && itemCount) return <span className="tab-count">{itemCount}</span>;
     if (key === "find" && resultCount) return <span className="tab-count">{resultCount}</span>;
     return null;
@@ -65,7 +71,7 @@ export function Sidebar() {
         </div>
       ) : (
         <div className="sidebar-scroll" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-          {tab === "room" ? <RoomTab /> : tab === "add" ? <AddTab /> : <FindTab />}
+          {tab === "room" ? <RoomTab /> : tab === "add" ? <AddTab /> : tab === "crew" ? <CrewTab /> : <FindTab />}
         </div>
       )}
     </nav>

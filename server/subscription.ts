@@ -375,6 +375,25 @@ export function defaultAgentCwd(): string {
   return path.join(os.tmpdir(), "room-planner-agent");
 }
 
+/**
+ * The cost-safety options every Agent SDK call starts from (the provider's calls and the design crew's agents), in
+ * one place so they cannot drift apart: nothing from ~/.claude or the project, no MCP servers, no transcript files,
+ * the filtered environment. Callers add what is theirs: prompt, tools, budget, turns, abort.
+ */
+export function safeAgentOptions(base: { cwd: string; env?: Record<string, string | undefined> }): Options {
+  return {
+    model: SUBSCRIPTION_MODEL,
+    cwd: base.cwd,
+    settingSources: [],
+    strictMcpConfig: true,
+    mcpServers: {},
+    persistSession: false,
+    // Prompt text includes what the user typed: deliver it as-is (no @file expansion, no slash commands).
+    verbatimPrompts: true,
+    env: agentEnv(base.env ?? process.env),
+  };
+}
+
 /** A single user turn as streaming input (required for images). */
 async function* userTurn(content: SDKUserMessage["message"]["content"]): AsyncGenerator<SDKUserMessage> {
   yield { type: "user", message: { role: "user", content }, parent_tool_use_id: null };
@@ -403,19 +422,10 @@ export function createSubscriptionProvider(opts: SubscriptionProviderOptions = {
 
   function buildOptions(spec: RunSpec, abortController: AbortController, onStderr: (d: string) => void): Options {
     const options: Options = {
-      model: SUBSCRIPTION_MODEL,
+      ...safeAgentOptions({ cwd, env: opts.env }),
       systemPrompt: spec.system,
-      cwd,
       tools: spec.tools,
       allowedTools: spec.tools,
-      // Cost safety: nothing from ~/.claude or the project, no MCP servers, no transcript files.
-      settingSources: [],
-      strictMcpConfig: true,
-      mcpServers: {},
-      persistSession: false,
-      // Prompt text includes what the user typed: deliver it as-is (no @file expansion, no slash commands).
-      verbatimPrompts: true,
-      env: agentEnv(opts.env ?? process.env),
       abortController,
       maxBudgetUsd: BUDGET_USD[spec.phase],
       effort: spec.effort,
@@ -427,8 +437,11 @@ export function createSubscriptionProvider(opts: SubscriptionProviderOptions = {
     return options;
   }
 
-  /** Run one query() to completion. Returns the successful result and every message (for source URLs). */
-  async function run(spec: RunSpec, signal?: AbortSignal): Promise<{ result: Extract<SDKResultMessage, { subtype: "success" }>; messages: SDKMessage[] }> {
+  /**
+   * Run one query() to completion. Returns the successful result and every message (for source URLs). `onCost` is
+   * told what the run cost whenever the SDK reported it, also when the run then fails.
+   */
+  async function run(spec: RunSpec, signal?: AbortSignal, onCost?: (usd: number) => void): Promise<{ result: Extract<SDKResultMessage, { subtype: "success" }>; messages: SDKMessage[] }> {
     if (signal?.aborted) throw cancelledError();
     const query = await loadQuery();
     if (!cwdReady) {
@@ -461,6 +474,7 @@ export function createSubscriptionProvider(opts: SubscriptionProviderOptions = {
       const cost = typeof result?.total_cost_usd === "number" ? `$${result.total_cost_usd.toFixed(4)}` : "cost n/a";
       const outcome = signal?.aborted ? "cancelled" : result ? `${result.subtype}${result.is_error ? " (is_error)" : ""}` : "no result";
       log(`[subscription] ${spec.phase}: ${secs}s, ${cost}, ${outcome}`);
+      if (typeof result?.total_cost_usd === "number") onCost?.(result.total_cost_usd);
     }
     if (signal?.aborted) throw cancelledError();
     if (!result || result.subtype !== "success" || result.is_error) throw resultError(spec.phase, result, messages);
@@ -503,7 +517,7 @@ export function createSubscriptionProvider(opts: SubscriptionProviderOptions = {
     return roomResponseFromEstimate(parseStructured(RoomEstimateSchema, result, "room"), req);
   }
 
-  async function searchProducts(req: ProductSearchRequest, signal?: AbortSignal): Promise<ProductSearchResponse> {
+  async function searchProducts(req: ProductSearchRequest, signal?: AbortSignal, onCost?: (usd: number) => void): Promise<ProductSearchResponse> {
     // Step 1: research with Claude Code's WebSearch / WebFetch tools; the final answer is the report.
     const research = await run(
       {
@@ -515,6 +529,7 @@ export function createSubscriptionProvider(opts: SubscriptionProviderOptions = {
         maxTurns: RESEARCH_MAX_TURNS,
       },
       signal,
+      onCost,
     );
     const report = research.result.result.trim();
     const sources = extractAgentSources(research.messages);
@@ -538,6 +553,7 @@ export function createSubscriptionProvider(opts: SubscriptionProviderOptions = {
         schema: ProductListSchema,
       },
       signal,
+      onCost,
     );
     const list = parseStructured(ProductListSchema, structured.result, "structure");
 

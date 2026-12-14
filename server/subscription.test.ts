@@ -578,3 +578,20 @@ describe("agentEnv", () => {
     });
   });
 });
+
+describe("subscription: product search cost", () => {
+  it("reports what each paid step of a search cost through onCost (the design crew adds it to its run's total)", async () => {
+    const report = "1. Paper Pendant https://shop-a.example/p/paper-pendant";
+    const { query } = fakeQuery([researchScript(report), [init(), success({ structured_output: productList, total_cost_usd: 0.05 })]]);
+    const costs: number[] = [];
+    await provider(query).p.searchProducts(searchReq, undefined, (usd) => costs.push(usd));
+    expect(costs).toEqual([0.9876, 0.05]);
+  });
+
+  it("reports the cost of a step that failed: the money was spent all the same", async () => {
+    const { query } = fakeQuery([[init(), errorResult("error_during_execution")]]);
+    const costs: number[] = [];
+    await expect(provider(query).p.searchProducts(searchReq, undefined, (usd) => costs.push(usd))).rejects.toThrow();
+    expect(costs).toEqual([0.5]);
+  });
+});

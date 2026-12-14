@@ -1,0 +1,1192 @@
+/* Design crew (CREW-SPEC.md): the Crew tab, its mini-map, and the dock along the bottom of the 3D view.
+   Built on the tokens and the chat chips of styles.css; nothing here restyles the rest of the app. */
+
+/* ---------- Sidebar: five tabs ---------- */
+/* With "Crew" in the row, the counts on Add and Find and the crew's dot no longer fit at the old spacing. */
+.tabs:has(#tab-crew) {
+  gap: 2px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.tabs:has(#tab-crew) .tab {
+  padding: 0 5px;
+}
+@media (max-width: 1180px) {
+  .tabs:has(#tab-crew) {
+    gap: 0;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .tabs:has(#tab-crew) .tab {
+    padding: 0 4px;
+    gap: 4px;
+    font-size: 13px;
+  }
+}
+
+/* ---------- Crew tab: the brief ---------- */
+.section.crew-form {
+  gap: 12px;
+}
+.crew-pitch {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  color: var(--text);
+}
+.textarea.crew-brief {
+  min-height: 96px;
+}
+/* A recording's own brief: shown, not asked for */
+.textarea.crew-brief.is-fixed {
+  min-height: 0;
+  resize: none;
+  background: var(--panel-2);
+  color: var(--text-2);
+}
+.crew-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -4px;
+}
+.crew-example,
+.crew-style {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: border-color 0.12s, color 0.12s, background 0.12s;
+}
+.crew-example:hover,
+.crew-style:hover {
+  border-color: #cfcff6;
+  color: var(--accent-hover);
+  background: #fbfbff;
+}
+/* The style row: the examples' chips, each with a few of its style's colors */
+.crew-styles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.crew-style-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.crew-style-title {
+  margin-right: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.crew-style {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 10px;
+  white-space: nowrap;
+}
+.crew-style.on,
+.crew-style.on:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+.crew-style-dots {
+  display: inline-flex;
+  padding-left: 3px;
+}
+/* (the ring keeps a near-white wall color visible on the white chip; the dots overlap to keep the chip short) */
+.crew-style-dots i {
+  width: 10px;
+  height: 10px;
+  margin-left: -3px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--panel);
+}
+.crew-style.on .crew-style-dots i {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--accent-soft);
+}
+.crew-example:focus-visible,
+.crew-style:focus-visible,
+.crew-switch:focus-visible,
+.crew-speed:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+.crew-switches {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+.crew-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+.crew-switch + .crew-switch {
+  border-top: 1px solid var(--border);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.crew-switch-hint {
+  color: var(--muted);
+}
+.crew-switch-track {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  background: #c9cdd6;
+  transition: background 0.15s;
+}
+.crew-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.25);
+  transition: transform 0.15s;
+}
+.crew-switch.on .crew-switch-track {
+  background: var(--accent);
+}
+.crew-switch.on .crew-switch-knob {
+  transform: translateX(14px);
+}
+.crew-recordings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.crew-recording {
+  width: 100%;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  cursor: pointer;
+  font: inherit;
+  color: var(--text);
+}
+.crew-recording:hover {
+  border-color: var(--accent);
+}
+.crew-recording.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.crew-recording strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.crew-recording span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.crew-form-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.crew-form-note.crew-interrupted {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.crew-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- Crew tab: while and after a run ---------- */
+.crew-spin {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid rgba(91, 91, 214, 0.22);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+.crew-run-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.crew-run-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-hover);
+}
+.crew-brief-text {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.crew-brief-tags {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.crew-concept {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+/* On a short window the concept may not push the map and the checks off the screen. */
+@media (max-height: 760px) {
+  .crew-concept {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+}
+.crew-waiting {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.crew-quiet {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.crew-palette {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.crew-palette li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.crew-swatch {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+/* Mini-map */
+.crew-map-frame {
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+.crew-map-frame:empty {
+  display: none;
+}
+.crew-map {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.crew-map-item {
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.crew-map-item > * {
+  animation: crew-fade-in 0.4s ease-out both;
+}
+/* A piece of the floor plan: where it will stand. It glides when the lead moves it in the next try. */
+.crew-map-piece {
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.crew-map-pulse {
+  fill-opacity: 0.35;
+  pointer-events: none;
+  animation: crew-map-pulse 1.6s ease-out both;
+}
+.crew-map-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.88);
+  stroke-width: 2.6px;
+  stroke-linejoin: round;
+}
+@keyframes crew-map-pulse {
+  0% {
+    opacity: 1;
+    stroke-width: 6px;
+  }
+  100% {
+    opacity: 0;
+    stroke-width: 1px;
+  }
+}
+@keyframes crew-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Checks */
+.crew-check-past,
+.crew-check-now {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.crew-check-now {
+  font-weight: 600;
+  color: var(--text);
+}
+.crew-check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.crew-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-2);
+}
+.crew-check.issue {
+  color: var(--text);
+}
+.crew-check-owner {
+  color: var(--muted);
+}
+.crew-check-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-top: 1.5px;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.crew-check-icon.ok {
+  stroke: var(--success);
+}
+.crew-check-icon.ok circle {
+  fill: var(--success-soft);
+}
+.crew-check-icon.warn {
+  stroke: var(--warn);
+}
+.crew-check-icon.warn circle {
+  fill: var(--warn-soft);
+}
+.crew-check-icon.error {
+  stroke: var(--danger);
+}
+.crew-check-icon.error circle {
+  fill: var(--danger-soft);
+}
+
+/* Result */
+.crew-result {
+  margin: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid #cfe9dc;
+  border-radius: var(--radius);
+  background: var(--success-soft);
+}
+.crew-result.is-cancelled,
+.crew-result.is-undone,
+.crew-result.is-budget {
+  border-color: var(--border);
+  background: var(--panel-2);
+}
+.crew-result.is-failed,
+.crew-result.is-error {
+  border-color: #f5cbd3;
+  background: var(--danger-soft);
+}
+.crew-result-title {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+.crew-result-summary {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.crew-products {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.crew-product {
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  align-items: center;
+  border: 1px solid rgba(16, 24, 40, 0.08);
+  border-radius: 10px;
+  background: #fff;
+}
+.crew-product img,
+.crew-product-swatch {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  object-fit: contain;
+  background: #fff;
+}
+.crew-product-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.crew-product-text strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.crew-product-text a {
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crew-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+/* An odd one out takes the whole row instead of leaving a hole. */
+.crew-stat:last-child:nth-child(odd) {
+  grid-column: span 2;
+}
+.crew-stat {
+  min-width: 0;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(16, 24, 40, 0.06);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.78);
+}
+.crew-stat strong {
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.crew-stat span {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.crew-stat.warn strong {
+  color: var(--warn);
+}
+.crew-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.crew-actions .btn {
+  flex: 1 1 auto;
+}
+
+/* ---------- The dock ---------- */
+/* The 3D view ends where the dock begins, so the room is never under it (the scene has no bottom inset of its own). */
+.viewport:has(> .crew-dock) {
+  --crew-dock-h: 246px;
+}
+@media (max-height: 760px) {
+  .viewport:has(> .crew-dock) {
+    --crew-dock-h: 206px;
+  }
+}
+/* A window with the room for it: lanes tall enough to read a four-line note without scrolling it away. */
+@media (min-height: 800px) {
+  .viewport:has(> .crew-dock) {
+    --crew-dock-h: 300px;
+  }
+}
+.viewport:has(> .crew-dock.collapsed) {
+  --crew-dock-h: 43px;
+}
+/* (!important: the scene sets its own height inline, and its file is not the place for a crew rule) */
+.viewport:has(> .crew-dock) > :first-child {
+  height: calc(100% - var(--crew-dock-h)) !important;
+}
+/* The hint would sit on the room now that the view is shorter: it waits until the dock is folded away. */
+.viewport:has(> .crew-dock) .vp-hint {
+  display: none;
+}
+.viewport:has(> .crew-dock.collapsed) .vp-hint {
+  display: block;
+  bottom: calc(var(--crew-dock-h) + 12px);
+}
+
+.crew-dock {
+  position: absolute;
+  z-index: 26; /* above the 3D labels and the chips along the top */
+  left: 0;
+  right: var(--vp-inset-right, 0px);
+  bottom: 0;
+  height: var(--crew-dock-h);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 18px rgba(16, 24, 40, 0.07);
+  container: crewdock / inline-size;
+  animation: crew-dock-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes crew-dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+.crew-dock-head {
+  flex: none;
+  height: 42px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.crew-dock.collapsed .crew-dock-head {
+  border-bottom-color: transparent;
+}
+.crew-dock-gap {
+  flex: 1;
+}
+/* What the last check found: one line in the header's free space (it is the gap while it is there) */
+.crew-finding {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.crew-finding-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crew-finding.issues .crew-finding-text {
+  padding: 2px 9px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.crew-finding.clear {
+  color: var(--success);
+}
+.crew-finding.clear svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.crew-dock-stat {
+  font-size: 12.5px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+/* Phase stepper */
+.crew-phase {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+}
+.crew-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.crew-step + .crew-step::before {
+  content: "";
+  width: 18px;
+  height: 2px;
+  margin: 0 8px;
+  border-radius: 1px;
+  background: var(--border-strong);
+}
+.crew-step.done + .crew-step::before {
+  background: var(--accent);
+}
+.crew-step-dot {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--panel);
+}
+.crew-step-dot svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.crew-step-sub {
+  color: var(--warn);
+}
+.crew-step.done {
+  color: var(--text-2);
+}
+.crew-step.done .crew-step-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.crew-step.current {
+  color: var(--accent-hover);
+}
+.crew-step.current .crew-step-dot {
+  border-color: var(--accent);
+  background: radial-gradient(circle, var(--accent) 0 3px, var(--panel) 3.6px);
+  animation: crew-step-pulse 1.5s ease-out infinite;
+}
+.crew-step.halted {
+  color: var(--text-2);
+}
+.crew-step.halted .crew-step-dot {
+  border-color: var(--muted);
+  background: radial-gradient(circle, var(--muted) 0 3px, var(--panel) 3.6px);
+}
+@keyframes crew-step-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(91, 91, 214, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 7px rgba(91, 91, 214, 0);
+  }
+}
+.crew-phase-note,
+.crew-end {
+  height: 20px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 650;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.crew-end {
+  background: var(--bg);
+  color: var(--text-2);
+}
+.crew-end.is-done {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.crew-end.is-failed,
+.crew-end.is-error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* Lanes shown as dots while the dock is folded away */
+.crew-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.crew-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.crew-dots i.working {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+/* Live / Replay */
+.crew-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+.crew-mode.live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.crew-mode.live.on {
+  color: var(--danger);
+}
+.crew-mode.live.on i {
+  background: var(--danger);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.crew-speeds {
+  display: inline-flex;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.crew-speed {
+  height: 22px;
+  min-width: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.crew-speed:hover {
+  color: var(--text);
+}
+.crew-speed.active {
+  background: var(--panel);
+  color: var(--accent-hover);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
+}
+
+/* Lanes */
+.crew-lanes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  background: var(--panel-2);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.crew-lanes-empty {
+  margin: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.crew-lane {
+  flex: 1 0 220px;
+  max-width: 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  transition: border-color 0.4s, box-shadow 0.4s;
+  animation: crew-lane-in 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+/* A working lane stands out a little; a finished one settles back into the row. */
+.crew-lane.is-working {
+  border-color: color-mix(in srgb, var(--lane) 38%, var(--border));
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 4px 12px color-mix(in srgb, var(--lane) 12%, transparent);
+}
+@keyframes crew-lane-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+.crew-lane-bar {
+  flex: none;
+  height: 3px;
+  background: var(--lane);
+}
+.crew-lane.is-working .crew-lane-bar {
+  background: linear-gradient(90deg, var(--lane) 0 38%, color-mix(in srgb, var(--lane) 35%, white) 50%, var(--lane) 62% 100%);
+  background-size: 220% 100%;
+  animation: crew-bar 1.5s linear infinite;
+}
+@keyframes crew-bar {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+.crew-lane-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.crew-lane-row {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.crew-lane-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 650;
+}
+.crew-lane-role {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+.crew-lane-sub {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.crew-lane-badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 650;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.crew-lane-meta {
+  flex: none;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.crew-pill {
+  flex: none;
+  height: 18px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 650;
+  background: var(--bg);
+  color: var(--text-2);
+}
+.crew-pill .crew-spin {
+  width: 9px;
+  height: 9px;
+  border-width: 1.5px;
+}
+.crew-pill.working {
+  background: color-mix(in srgb, var(--lane) 13%, white);
+  color: color-mix(in srgb, var(--lane) 78%, black);
+}
+.crew-pill.working .crew-spin {
+  border-color: color-mix(in srgb, var(--lane) 28%, transparent);
+  border-top-color: var(--lane);
+}
+.crew-pill.fixing {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.crew-pill.fixing .crew-spin {
+  border-color: rgba(168, 100, 12, 0.25);
+  border-top-color: var(--warn);
+}
+.crew-pill.done {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.crew-pill.failed {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.crew-pill.budget,
+.crew-pill.max_turns {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* A lane's feed: newest at the bottom */
+.crew-feed {
+  list-style: none;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 12px;
+  line-height: 1.38;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.crew-entry {
+  flex: none;
+  min-width: 0;
+  color: var(--text-2);
+  animation: crew-entry-in 0.28s ease-out both;
+}
+@keyframes crew-entry-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.crew-entry-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* What an agent says, a note between two of them and a refused change are the story: room for a whole sentence. */
+.crew-entry.text > .crew-entry-text,
+.crew-entry.note > .crew-entry-text,
+.crew-entry.conflict > .crew-entry-text {
+  -webkit-line-clamp: 4;
+}
+.crew-entry.text {
+  color: var(--text);
+}
+.crew-entry.status {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.crew-entry.tool > .crew-entry-text {
+  font-weight: 600;
+}
+.crew-entry.note {
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel-2);
+}
+.crew-entry.note b {
+  font-weight: 650;
+}
+.crew-entry.conflict {
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+/* The chat's chips, a size smaller, one line each */
+/* (two classes: this file loads before styles.css, so a lone class would lose to .chat-chips) */
+.chat-chips.crew-chips {
+  gap: 3px;
+  margin-top: 3px;
+}
+.crew-chips .chat-chip {
+  min-height: 19px;
+  padding: 0 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.crew-chips .chat-chip-label,
+.crew-chips .chat-chip-reason {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crew-chips .chat-chip-label {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+.crew-chips .chat-chip-reason {
+  flex: 0 1 auto;
+}
+/* What the checks said about a draft of the floor plan. These are things still to fix, not changes that failed:
+   no strike-through, the warn color, and two lines to read each one. */
+.crew-chips.problems .chat-chip.failed {
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  white-space: normal;
+}
+.crew-chips.problems .chat-chip.failed .chat-chip-label {
+  flex: 1 1 auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.crew-chips-more {
+  align-self: center;
+  padding: 0 3px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* A narrow dock (small window, or the inspector open beside it) keeps only what still fits. */
+@container crewdock (max-width: 840px) {
+  .crew-step:not(.current):not(.halted) .crew-step-label {
+    display: none;
+  }
+  .crew-step + .crew-step::before {
+    width: 12px;
+    margin: 0 6px;
+  }
+}
+@container crewdock (max-width: 600px) {
+  .crew-mode-word,
+  .crew-phase-note,
+  .crew-step-label,
+  [data-testid="crew-cost"] {
+    display: none;
+  }
+  .crew-step + .crew-step::before {
+    width: 6px;
+    margin: 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crew-dock,
+  .crew-lane,
+  .crew-entry,
+  .crew-map-item > *,
+  .crew-step.current .crew-step-dot,
+  .crew-lane.is-working .crew-lane-bar,
+  .crew-dots i.working,
+  .crew-mode.live.on i {
+    animation: none;
+  }
+  .crew-map-item,
+  .crew-map-piece,
+  .crew-lane,
+  .crew-switch-knob,
+  .crew-switch-track {
+    transition: none;
+  }
+  /* The touched item still gets a mark, it just doesn't move. */
+  .crew-map-pulse {
+    animation: crew-fade-out 1.6s step-end both;
+  }
+}
+@keyframes crew-fade-out {
+  to {
+    opacity: 0;
+  }
+}

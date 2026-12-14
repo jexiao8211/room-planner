@@ -576,15 +576,24 @@ export function supportSurfaces(s: Pick<PlacedItem, "dims" | "parts">): SupportS
   const boxes = partBoxes(s);
   const { w, d, h } = s.dims;
   const tops: SupportSurface[] = [];
+  // The height each surface was first seen at: parts are compared with that, so a run of small steps stays steps.
+  const firstY = new Map<SupportSurface, number>();
   for (const b of boxes) {
     if (!b.flat || b.x1 - b.x0 < MIN_SURFACE || b.z1 - b.z0 < MIN_SURFACE || b.y1 <= 1e-3) continue;
-    const same = tops.find((t) => Math.abs(t.y - b.y1) < SAME_SURFACE);
+    const same = tops.find((t) => Math.abs(firstY.get(t)! - b.y1) < SAME_SURFACE);
     if (same) {
+      // One surface made of parts a few millimeters apart in height (a writing pad let into a desk top) is as
+      // high as its highest part: at a lower height that part would stand on it and leave room for nothing.
+      same.y = Math.max(same.y, b.y1);
       same.x0 = Math.min(same.x0, b.x0);
       same.x1 = Math.max(same.x1, b.x1);
       same.z0 = Math.min(same.z0, b.z0);
       same.z1 = Math.max(same.z1, b.z1);
-    } else tops.push({ y: b.y1, kind: "level", x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 });
+    } else {
+      const top: SupportSurface = { y: b.y1, kind: "level", x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 };
+      firstY.set(top, b.y1);
+      tops.push(top);
+    }
   }
   const open = tops.filter((t) => gridIn(t.x0, t.x1, t.z0, t.z1).some((p) => clearanceIn(boxes, t.y, p.x, p.z) >= MIN_OPEN));
   open.sort((a, b) => b.y - a.y);
