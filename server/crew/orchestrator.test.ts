@@ -460,6 +460,18 @@ describe("runCrew: fix rounds", () => {
 });
 
 describe("runCrew: the harness", () => {
+  it("agents that start together share what the run has left: none is handed a ceiling past the cap", async () => {
+    // $4.50 for the lead against a $5 cap leaves $0.50: the first designer gets that as its ceiling, the second nothing.
+    const inner = createScriptedRunner(base(), { costUsd: 4.5 });
+    const ceilings: Array<[string, number]> = [];
+    const runner = { ...inner, run: (spec: AgentSpec, ...rest: [never, never]) => (ceilings.push([spec.agentId, spec.budgetUsd]), inner.run(spec, ...rest)) };
+    const { events, finished } = await play(base(), { deps: { runner: runner as never } });
+    expect(ceilings).toEqual([["lead", 2], ["designer-1", 0.5]]);
+    // The designer with nothing left is skipped at once; the other one works.
+    expect(endsOf(events)).toEqual(["lead done", "designer-2 budget", "designer-1 done"]);
+    expect(finished.status).toBe("budget");
+  });
+
   it("stops starting agents once the run's budget is spent, and ends the run as budget", async () => {
     // $2 an agent against a $5 cap: the lead and both designers (who start together) run; the stylist does not.
     const { events, finished } = await play(base(), { runner: { costUsd: 2 } });

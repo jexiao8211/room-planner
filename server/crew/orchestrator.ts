@@ -178,6 +178,8 @@ export async function runCrew(req: CrewStartRequest, runId: string, deps: CrewDe
 
   /** What the agents cost: held against the run's cap. */
   let spent = 0;
+  /** The cost ceilings of the agents working right now: money that may still be spent. */
+  let reserved = 0;
   /** What the product search cost (its caps are the provider's): reported in the shopper's lane and the run's total. */
   let searchSpent = 0;
   /** Agents that were stopped or broke before reporting a cost: the run's total is then a lower bound. */
@@ -208,8 +210,11 @@ export async function runCrew(req: CrewStartRequest, runId: string, deps: CrewDe
     const none = (s: AgentOutcome["status"], error?: string): AgentOutcome => ({ status: s, text: "", costUsd: 0, secs: 0, turns: 0, toolCalls: 0, ...(error ? { error } : {}) });
     let outcome: AgentOutcome;
     let closing = "";
+    // What the run has left once the agents still working have had their ceilings: agents that start together
+    // could otherwise each spend a full ceiling past the cap.
+    const left = Math.round((cap - spent - reserved) * 10000) / 10000;
     if (inner.signal.aborted) outcome = none("cancelled");
-    else if (spent >= cap) {
+    else if (left < 0.01) {
       budgetHit = true;
       outcome = none("budget");
       closing = `Skipped: the run has reached its ${usd(cap)} budget.`;
@@ -221,7 +226,16 @@ export async function runCrew(req: CrewStartRequest, runId: string, deps: CrewDe
             if (line) out({ type: "agent.text", agentId: info.id, text: line });
           },
         };
-        outcome = await deps.runner.run(build(), hooks, inner.signal);
+        const spec = build();
+        const ceiling = Math.min(spec.budgetUsd, left);
+        reserved += ceiling;
+        try {
+          outcome = await deps.runner.run(ceiling < spec.budgetUsd ? { ...spec, budgetUsd: ceiling } : spec, hooks, inner.signal);
+        } finally {
+          reserved -= ceiling;
+        }
+        // Stopped by a ceiling that was the run's, not its own: the run is out of budget.
+        if (outcome.status === "budget" && ceiling < spec.budgetUsd) budgetHit = true;
       } catch (err) {
         outcome = none("failed", errorText(err));
       }

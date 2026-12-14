@@ -35,6 +35,8 @@ export interface CrewRouterOptions {
 }
 
 export const MAX_ITEMS = 300;
+/** The longest wall (m) a crew works on: the checks and the floor map grow with the floor's area. */
+export const MAX_ROOM_SIDE = 30;
 export const BRIEF_CHARS = { min: 3, max: 1000 } as const;
 export const IDLE_MS = 30_000;
 export const HEARTBEAT_MS = 15_000;
@@ -79,6 +81,7 @@ export function parseStartRequest(body: unknown): CrewStartRequest {
   if (!isObj(body.scene)) throw new BadRequest("The request needs the room to design (scene).");
   const room = normalizeRoom(body.scene.room);
   if (!room) throw new BadRequest("The room in the request is not valid (it needs a width, depth and height).");
+  if (Math.max(room.width, room.depth, room.height) > MAX_ROOM_SIDE) throw new BadRequest(`The room is too large for a crew run (limit ${MAX_ROOM_SIDE} m a side).`);
   const rawItems = body.scene.items ?? [];
   if (!Array.isArray(rawItems)) throw new BadRequest("The items in the request are not a list.");
   if (rawItems.length > MAX_ITEMS) throw new BadRequest(`The room has too many items for a crew run (limit ${MAX_ITEMS}).`);

@@ -378,10 +378,18 @@ export class Workspace {
     const planCtx = { ownerOf: (id: string) => this.ownerOf(id), aliasOf: (id: string) => this.aliases.get(id) };
     const piecesBefore = agent.role === "lead" && plan?.pieces?.length ? matchPieces(plan.pieces, { room: before.room, items: before.items }, planCtx) : null;
     const results = executeActions(allowed, { planner: this.store, idsOnly: true }).results.map(toChip);
-    const snaps = this.planSnaps(agent, diffScenes(before, this.store.getState()).created);
+    const unsnapped = this.store.getState();
+    const snaps = this.planSnaps(agent, diffScenes(before, unsnapped).created);
     if (snaps.length) executeActions(snaps as never, { planner: this.store, idsOnly: true });
-    const diff = diffScenes(before, this.store.getState());
-    const rejected = this.zoneBreach(agent, diff);
+    let diff = diffScenes(before, this.store.getState());
+    let rejected = this.zoneBreach(agent, diff);
+    // A planned place outside the designer's own zone (a plan that kept that problem) must not cost it the batch,
+    // over and over: the pieces then stay where the designer put them, and the zone rule judges that.
+    if (rejected && snaps.length) {
+      this.store.setState(unsnapped, true);
+      diff = diffScenes(before, unsnapped);
+      rejected = this.zoneBreach(agent, diff);
+    }
     if (rejected) {
       this.store.setState(before, true);
       this.emit({ type: "conflict", agentId: agent.id, message: rejected.short, itemIds: rejected.itemIds.filter((id) => byId.has(id)) });

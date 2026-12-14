@@ -112,6 +112,21 @@ describe("what the checks say about a draft", () => {
   const EMPTY = scene([]);
   const swap = (id: string, patch: Partial<CrewPiece>) => PIECES.map((p) => (p.id === id ? { ...p, ...patch } : p));
 
+  it("lets two things already in the room share a name: only pieces still to be built need their own", () => {
+    const stands = [item("n1", "Nightstand", -0.7, -1.75, 0.45, 0.4, 0.5), item("n2", "Nightstand", 1.5, -1.75, 0.45, 0.4, 0.5)];
+    const kept = stands.map((it, i) => piece(`piece-${i + 1}`, it.name, "zone-1", it.position.x, it.position.z, 0.45, 0.4, 0.5, 0, { existingId: it.id }));
+    const sameName = (problems: string[]) => problems.filter((p) => /are called/.test(p));
+    expect(sameName(validateDraft(scene(stands), ZONES, kept).problems)).toEqual([]);
+    const fresh = kept.map((p) => piece(p.id, p.name, p.zoneId, p.x, p.z, p.w, p.d, p.h, p.rotationDeg));
+    expect(sameName(validateDraft(EMPTY, ZONES, fresh).problems)).toHaveLength(1);
+  });
+
+  it("names the wall for any angle, also one past a full turn", () => {
+    expect(facing(360)).toBe(facing(0));
+    expect(facing(540)).toBe(facing(180));
+    expect(facing(405)).toBe("turned to 45°");
+  });
+
   it("a clean plan gives no problems, the room it describes and how much floor it covers", () => {
     const r = validateDraft(EMPTY, ZONES, PIECES);
     expect(r.problems).toEqual([]);

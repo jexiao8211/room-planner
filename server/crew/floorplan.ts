@@ -35,8 +35,10 @@ const FACES: Array<[number, string]> = [
 
 /** "faces north" for a rotation in degrees (the nearest of the four walls, or the angle when it is a diagonal). */
 export function facing(deg: number): string {
-  const hit = FACES.find(([d]) => Math.abs(d - deg) <= 10);
-  return hit ? `faces ${hit[1]}` : `turned to ${Math.round(deg)}°`;
+  // Any angle, as the same one between -180 and 180.
+  const at = ((((deg % 360) + 540) % 360) - 180);
+  const hit = FACES.find(([d]) => Math.abs(d - at) <= 10);
+  return hit ? `faces ${hit[1]}` : `turned to ${Math.round(at)}°`;
 }
 
 /** Smallest angle between two rotations, in degrees. */
@@ -92,7 +94,9 @@ export function validateDraft(start: CrewScene, zones: CrewZone[], pieces: CrewP
     }
   }
   const names = new Map<string, number>();
-  for (const p of pieces) names.set(p.name.toLowerCase(), (names.get(p.name.toLowerCase()) ?? 0) + 1);
+  // Only pieces still to be built need a name of their own (a designer's new item finds its place by it). What is
+  // in the room keeps the name it has, and two of the client's nightstands are both "Nightstand".
+  for (const p of pieces) if (!p.existingId) names.set(p.name.toLowerCase(), (names.get(p.name.toLowerCase()) ?? 0) + 1);
   for (const [name, n] of names) if (n > 1) problems.push(`${n} pieces are called "${name}": give each its own name ("North dining chair", "South dining chair")`);
   for (const f of runChecks(scene).findings) problems.push(f.message);
   const layout = runLayoutChecks(scene, { kept }).findings;

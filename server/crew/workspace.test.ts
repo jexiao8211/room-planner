@@ -1059,3 +1059,18 @@ describe("the floor plan", () => {
     expect(ws.map()).toMatch(/^A = Bed\b/m);
   });
 });
+
+describe("a planned place outside the designer's own zone", () => {
+  it("does not cost the designer its batch: the piece stays where the designer put it", () => {
+    const { ws } = setup({ items: [] });
+    // A plan that kept an "outside its zone" problem: the Sleep zone's bookshelf is drawn in the Work zone.
+    const pieces: CrewPiece[] = [{ id: "piece-1", name: "Bookshelf", zoneId: WEST.id, x: 0.4, z: -1.8, w: 0.8, d: 0.3, h: 1.8, rotationDeg: 0 }];
+    const plan: CrewPlan = { concept: "", palette: [], zones: [WEST, EAST], tasks: [], pieces };
+    ws.setPlan(plan);
+    const out = ws.apply(D1, [{ type: "addShape", name: "Bookshelf", dims: { w: 0.8, h: 1.8, d: 0.3 }, color: "#888888", placement: { kind: "at", x: -0.5, z: -1.8 } }]);
+    expect(out.rejected).toBeUndefined();
+    const items = ws.snapshot().items;
+    expect(items.map((it) => it.name)).toEqual(["Bookshelf"]);
+    expect(items[0].position.x).toBeCloseTo(-0.5, 2);
+  });
+});

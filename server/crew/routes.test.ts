@@ -234,6 +234,7 @@ describe("what a start request must hold", () => {
     ["a brief of 1001 characters", { ...START, brief: { ...START.brief, text: "x".repeat(1001) } }, "too long"],
     ["no scene", { brief: START.brief }, "needs the room"],
     ["a room without a size", { ...START, scene: { room: { name: "?" }, items: [] } }, "room in the request is not valid"],
+    ["a room 400 m wide", { ...START, scene: { room: { ...ROOM, width: 400 }, items: [] } }, "too large"],
     ["items that are not a list", { ...START, scene: { room: ROOM, items: "many" } }, "not a list"],
     ["more than 300 items", { ...START, scene: { room: ROOM, items: items(MAX_ITEMS + 1) } }, "too many items"],
   ])("refuses %s with 400", async (_name, body, message) => {

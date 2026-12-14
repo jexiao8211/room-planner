@@ -609,9 +609,11 @@ plan event ──► the lead's first batch: remove, paint (style), turn then mo
 
 Harness behaviour:
 - **Budget:** each agent has its own cap; the run has one too (`budgetCapUsd`, from `RUN_BUDGET_USD`: $5, or $8
-  with shopping). Before each agent starts, if the money spent has reached the run cap, it is skipped
-  (`agent.finished` status "budget") and the run ends with status "budget" after the phases that can still
-  finish.
+  with shopping). An agent's ceiling is its own cap or what the run has left, whichever is less, where "left"
+  is the run cap minus the money spent minus the ceilings of the agents working right now. So agents that start
+  together cannot each spend a full cap past the run's. With nothing left an agent is skipped (`agent.finished`
+  status "budget") and the run ends with status "budget" after the phases that can still finish. The product
+  search's cost is the provider's to cap and is not held against this.
 - **Isolation:** one agent failing never ends the run; its lane shows failed and the others carry on. Two
   exceptions end the run as "failed": a login or usage-limit failure in any lane (every later agent would fail
   the same way), and every designer failing with nothing placed in the room.
@@ -641,7 +643,8 @@ Harness behaviour:
 - `style` is kept only when `crewStyle` knows the id. An unknown id is dropped, and the run goes on without a
   style.
 - `keepExisting` is true unless the request says false.
-- The scene goes through `normalizeRoom` / `normalizeItem`, with at most `MAX_ITEMS` (300) items.
+- The scene goes through `normalizeRoom` / `normalizeItem`, with at most `MAX_ITEMS` (300) items and no side
+  of the room over `MAX_ROOM_SIDE` (30 m).
 
 A live run is cancelled when it has had no event-stream listener for `IDLE_MS` (30 s). A finished run's trace is
 written to `crew-traces/<runId>.json` (git-ignored; `CREW_TRACE_DIR` overrides). The server keeps its last 5
@@ -825,25 +828,25 @@ subscription usage.
 
   | File | Tests | What it covers |
   |---|---|---|
-  | `server/crew/workspace.test.ts` | 63 | Ownership, the lead's rights, zone rollback, allowed actions, notes, pieces stood on their planned place, the plan following the lead's changes |
+  | `server/crew/workspace.test.ts` | 64 | Ownership, the lead's rights, zone rollback, allowed actions, notes, pieces stood on their planned place, the plan following the lead's changes |
   | `server/crew/checks.test.ts` | 35 | Each check with a passing and a failing layout |
   | `server/crew/layout.test.ts` | 52 | Piece kinds, blocked use, tight paths, skew, coverage and its limit with kept furniture |
-  | `server/crew/floorplan.test.ts` | 67 | Draft scenes, draft problems, the floor map, matching, off-plan findings, routing, amended plans |
+  | `server/crew/floorplan.test.ts` | 69 | Draft scenes, draft problems, the floor map, matching, off-plan findings, routing, amended plans |
   | `server/crew/placement.test.ts` | 40 | Each placement rule, facing every wall |
-  | `server/crew/agents.test.ts` | 106 | Plan and piece normalizing, the roster, every agent's spec and tools, `try_layout`, `settlePlan`, the consultant's answer, the lead's second pass |
+  | `server/crew/agents.test.ts` | 107 | Plan and piece normalizing, the roster, every agent's spec and tools, `try_layout`, `settlePlan`, the consultant's answer, the lead's second pass |
   | `server/crew/clipSentences.test.ts` | 4 | Cutting a text at a sentence end |
   | `server/crew/prompts.test.ts` | 34 | What each user turn lists (the pieces, the floor map, who can be written to), the style guide for each agent, system prompts that stay static |
   | `server/crew/runner.test.ts` | 31 | Runner options on a fake SDK (cost safety, tool wiring, outcome mapping) |
   | `server/crew/scriptedRunner.test.ts` | 19 | The scripted runner |
-  | `server/crew/orchestrator.test.ts` | 63 | Phases in order, parallel designers, fix rounds, budget stop, cancel, one failing agent, building to the floor plan, the consultant, a brief with a style |
-  | `server/crew/routes.test.ts` | 38 | 400 / 409 / 503, style validation, replay mode on mock, SSE resume with `after`, idle stop, and the bundled sample replay telling its story |
+  | `server/crew/orchestrator.test.ts` | 64 | Phases in order, parallel designers, fix rounds, budget stop, cancel, one failing agent, building to the floor plan, the consultant, a brief with a style |
+  | `server/crew/routes.test.ts` | 39 | 400 / 409 / 503, style validation, replay mode on mock, SSE resume with `after`, idle stop, and the bundled sample replay telling its story |
   | `server/prompts.test.ts` | 5 | The chat prompt after the refactor |
   | `src/ui/crew/crewApi.test.ts` | 11 | The API client |
   | `src/ui/crew/crewReducer.test.ts` | 38 | The reducer, drafts and tries included |
   | `src/ui/crew/crewStore.test.ts` | 53 | Live runs, replays, one undo step |
   | `src/ui/crew/crewUi.test.ts` | 47 | The tab's and the dock's pure parts: the style picker, the floor-plan line, lane status, the mini-map's outlines |
 
-  That is 706 tests in these 17 files.
+  That is 712 tests in these 17 files.
 - E2E (`e2e/crew.spec.ts`, mock mode, 2 tests counted as `test(` calls): open the Crew tab, play the sample
   recording at 1×, 4× and 16×, the dock shows lanes, the room fills, the result card appears, "Undo the whole run"
   restores the starting room in one step; and a toolbar undo or a reload in the middle of a run.

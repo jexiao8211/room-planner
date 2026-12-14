@@ -806,7 +806,9 @@ export function shopperSpec(ctx: CrewContext, agent: AgentCtx, shopping: CrewSho
         const scene = ctx.ws.snapshot();
         const placeholder = findPlaceholder(ctx, shopping.forItemName);
         const query = clip(args.query, 200) || shopping.query;
-        const maxPrice = finite(args.maxPrice) && args.maxPrice > 0 ? args.maxPrice : shopping.maxPrice;
+        // The plan's cap (the client's budget) is the most the shopper may ask for; it may ask for less.
+        const asked = finite(args.maxPrice) && args.maxPrice > 0 ? args.maxPrice : undefined;
+        const maxPrice = asked && shopping.maxPrice ? Math.min(asked, shopping.maxPrice) : (asked ?? shopping.maxPrice);
         const request: ProductSearchRequest = {
           query,
           ...(maxPrice ? { maxPrice } : {}),

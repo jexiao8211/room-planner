@@ -510,6 +510,15 @@ describe("the shopper's tools", () => {
     expect(lines("shopper")).toEqual(['search_products: Searching the web for "oak writing desk" (this takes a few minutes)', "search_products: Found 2 products"]);
   });
 
+  it("never searches above the plan's price cap, whatever the shopper asks for; it may ask for less", async () => {
+    const high = shop();
+    await use(high.spec, "search_products", { query: "oak desk", maxPrice: 900 });
+    expect(high.requests[0].maxPrice).toBe(300);
+    const low = shop();
+    await use(low.spec, "search_products", { query: "oak desk", maxPrice: 120 });
+    expect(low.requests[0].maxPrice).toBe(120);
+  });
+
   it("places the chosen product where the placeholder stands, once", async () => {
     const { spec, designer, ws, lines } = shop();
     await use(designer, "apply_actions", { actions: [box("Desk", 2, -1.5, 1.2, 0.6)] });
