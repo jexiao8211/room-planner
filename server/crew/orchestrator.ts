@@ -12,10 +12,9 @@
 //   done    run.finished with a summary built here
 //
 // The harness rules live here: the run's budget, one agent failing never ending the run, and cancel.
-import type { CrewAgentInfo, CrewBrief, CrewEvent, CrewEventBody, CrewFinding, CrewPlan, CrewStartRequest, CrewTrace, RunEndStatus } from "../../src/shared/crewTypes";
+import type { CrewAgentInfo, CrewBrief, CrewEvent, CrewEventBody, CrewFinding, CrewPlan, CrewStartRequest, RunEndStatus } from "../../src/shared/crewTypes";
 import type { AiProvider } from "../provider";
 import { CHAT_LIMITS } from "../schemas";
-import { ACCOUNT_MESSAGE, AUTH_MESSAGE, LIMIT_MESSAGE } from "../subscription";
 import {
   agentCtx,
   crewRoster,
@@ -63,9 +62,6 @@ export const MAX_FIX_ROUNDS = 2;
 export const MAX_REVIEWS = 2;
 const TEXT_CHARS = 300;
 
-/** Failures that will be the same for every agent of the run: carrying on would only repeat them in each lane. */
-const ACCOUNT_PROBLEMS = [AUTH_MESSAGE, LIMIT_MESSAGE, ACCOUNT_MESSAGE];
-
 const clip = (text: unknown, max = TEXT_CHARS) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const usd = (n: number) => `$${(Math.round(n * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
@@ -86,21 +82,6 @@ export function eventStamper(now: () => number = Date.now): (body: CrewEventBody
   return (body) => {
     last = Math.max(last, Math.round(now() - start));
     return { ...body, seq: ++seq, t: last };
-  };
-}
-
-/** A run as a recording that plays back without the server or Claude. */
-export function makeTrace(input: { id: string; req: CrewStartRequest; events: CrewEvent[]; source: CrewTrace["source"]; recordedAt: string; title?: string }): CrewTrace {
-  return {
-    version: 1,
-    id: input.id,
-    title: input.title ?? clip(input.req.brief.text, 80),
-    recordedAt: input.recordedAt,
-    source: input.source,
-    units: input.req.units,
-    brief: input.req.brief,
-    start: input.req.scene,
-    events: input.events,
   };
 }
 
@@ -244,7 +225,7 @@ export async function runCrew(req: CrewStartRequest, runId: string, deps: CrewDe
       if ((outcome.status === "cancelled" || outcome.status === "failed") && !cost(outcome.costUsd)) uncounted++;
       // A login or usage-limit failure is the account's, not this agent's: every later agent would fail the same
       // way, each in its own lane, and the run would still call itself done. It ends here, with that message.
-      if (outcome.error && ACCOUNT_PROBLEMS.includes(outcome.error) && fatal === null && !inner.signal.aborted) {
+      if (outcome.account && outcome.error && fatal === null && !inner.signal.aborted) {
         fatal = outcome.error;
         inner.abort();
       }

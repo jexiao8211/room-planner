@@ -6,7 +6,8 @@ import type { PlacedItem, ProductCandidate, ProductSearchResponse, Room } from "
 import type { CrewBrief, CrewEventBody, CrewFinding, CrewPlan, CrewStartRequest } from "../../src/shared/crewTypes";
 import { crewStyle } from "../../src/shared/crewStyles";
 import { AUTH_MESSAGE, LIMIT_MESSAGE } from "../subscription";
-import { MAX_FIX_ROUNDS, eventStamper, makeTrace, planFixes, runBudgetUsd, runCrew, type CrewDeps } from "./orchestrator";
+import { makeTrace } from "../../src/shared/crewTrace";
+import { MAX_FIX_ROUNDS, eventStamper, planFixes, runBudgetUsd, runCrew, type CrewDeps } from "./orchestrator";
 import { pieceLine } from "./prompts";
 import type { AgentSpec } from "./runner";
 import { createScriptedRunner, type AgentScript, type CrewScript, type ScriptedRunnerOptions } from "./scriptedRunner";
@@ -547,7 +548,7 @@ describe("runCrew: the harness", () => {
   });
 
   it("a login problem at the lead ends the run at once instead of repeating in every lane", async () => {
-    const { events, finished } = await play({ ...base(), lead: () => ({ status: "failed", error: AUTH_MESSAGE }) });
+    const { events, finished } = await play({ ...base(), lead: () => ({ status: "failed", error: AUTH_MESSAGE, account: true }) });
     expect(startsOf(events)).toEqual(["lead"]);
     expect(events.filter((e) => e.type === "plan")).toEqual([]);
     expect(events).toContainEqual({ type: "error", message: AUTH_MESSAGE });
@@ -673,7 +674,7 @@ describe("runCrew: review fixes", () => {
   });
 
   it("a usage limit hit after the lead stops the run there: nobody else starts, and the run ends failed with that message", async () => {
-    const { events, finished } = await play({ ...base(), stylist: () => ({ status: "failed", error: LIMIT_MESSAGE }) });
+    const { events, finished } = await play({ ...base(), stylist: () => ({ status: "failed", error: LIMIT_MESSAGE, account: true }) });
     expect(endsOf(events)).toEqual(["lead done", "designer-1 done", "designer-2 done", "stylist failed"]);
     expect(startsOf(events)).not.toContain("inspector");
     expect(events).toContainEqual({ type: "error", message: LIMIT_MESSAGE });
@@ -694,7 +695,7 @@ describe("runCrew: review fixes", () => {
       },
       "designer-2": async () => {
         await started.wait;
-        return { status: "failed", error: AUTH_MESSAGE };
+        return { status: "failed", error: AUTH_MESSAGE, account: true };
       },
     });
     expect(endsOf(events).sort()).toEqual(["designer-1 cancelled", "designer-2 failed", "lead done"]);
@@ -1312,7 +1313,7 @@ describe("runCrew: building to the lead's floor plan", () => {
     });
 
     it("a usage limit at the consultant ends the run there, like at any other agent", async () => {
-      const { events, finished } = await play(consulted(leadThen(noSecondPass), () => ({ status: "failed", error: LIMIT_MESSAGE })));
+      const { events, finished } = await play(consulted(leadThen(noSecondPass), () => ({ status: "failed", error: LIMIT_MESSAGE, account: true })));
       expect(endsOf(events)).toEqual(["lead done", "consultant failed"]);
       expect(events.filter((e) => e.type === "plan")).toEqual([]);
       expect(events).toContainEqual({ type: "error", message: LIMIT_MESSAGE });

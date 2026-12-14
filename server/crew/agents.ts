@@ -34,19 +34,11 @@ import {
   type LeadReview,
   type RosterEntry,
 } from "./prompts";
+import { LANE_COLORS } from "../../src/shared/crewLanes";
 import { errorText, type AgentSpec, type CrewTool } from "./runner";
 import { ZONE_TOLERANCE, type AgentCtx, type Workspace } from "./workspace";
 
 // ---------- lanes and caps ----------
-
-export const LANE_COLORS = {
-  lead: "#5b5bd6",
-  consultant: "#0e8f9c",
-  designers: ["#2f9e6b", "#d9822b", "#3b82c4"],
-  stylist: "#c2459b",
-  shopper: "#8a6a2f",
-  inspector: "#5f6672",
-} as const;
 
 export const MAX_ZONES = LANE_COLORS.designers.length;
 

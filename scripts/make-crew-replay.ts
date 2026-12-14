@@ -24,7 +24,8 @@ import { CHECK_NAMES } from "../server/crew/checks";
 import { PLAN_COVERAGE, draftScene } from "../server/crew/floorplan";
 import { placementNotes } from "../server/crew/placement";
 import { LAYOUT_CHECK_NAMES } from "../server/crew/layout";
-import { eventStamper, makeTrace, runCrew } from "../server/crew/orchestrator";
+import { makeTrace } from "../src/shared/crewTrace";
+import { eventStamper, runCrew } from "../server/crew/orchestrator";
 import { createScriptedRunner, type AgentScript, type CrewScript, type ScriptCall } from "../server/crew/scriptedRunner";
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../server/crew/replays/sample.json");

@@ -465,7 +465,7 @@ Each agent's limits are in `AGENT_LIMITS`:
 | `shopper` | The shopper | low | 6 | 0.4 |
 | `inspector` | The inspector | medium | 6 | 0.6 |
 
-Lane colors are in `LANE_COLORS`: lead `#5b5bd6`, consultant `#0e8f9c`, designers `#2f9e6b` / `#d9822b` /
+Lane colors are in `LANE_COLORS` (`src/shared/crewLanes.ts`, read by the server and the browser): lead `#5b5bd6`, consultant `#0e8f9c`, designers `#2f9e6b` / `#d9822b` /
 `#3b82c4`, stylist `#c2459b`, shopper `#8a6a2f`, inspector `#5f6672`. A plan has at most `MAX_ZONES` (3) zones,
 one per designer color. `crewRoster(plan)` lists the lanes of the build: lead, designers, shopper (if any),
 stylist, inspector. The consultant's lane comes from `consultantInfo()` and is opened by the orchestrator in the

@@ -370,7 +370,7 @@ describe("subscription runner: outcome mapping", () => {
   it("a login problem is reported in the provider's own words", async () => {
     const { sdk } = fakeSdk([[success({ is_error: true, result: "Not logged in · Please run /login" })]]);
     const out = await runner(sdk).r.run(spec(), {}, live());
-    expect(out).toMatchObject({ status: "failed", error: AUTH_MESSAGE });
+    expect(out).toMatchObject({ status: "failed", error: AUTH_MESSAGE, account: true });
   });
 
   it("an SDK error thrown mid-stream → failed, never a rejection", async () => {

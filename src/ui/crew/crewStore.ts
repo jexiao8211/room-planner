@@ -6,7 +6,8 @@ import type { CrewBrief, CrewEvent, CrewScene, CrewStartResponse, CrewStatusResp
 import type { PlacedItem, Room } from "../../shared/types";
 import { usePlanner } from "../../state/store";
 import { dropDanglingSupports, normalizeItem, normalizeRoom } from "../../state/validate";
-import { useVersions } from "../../state/versions";
+import { isTrace, makeTrace } from "../../shared/crewTrace";
+import { AUTO_REASONS, useVersions } from "../../state/versions";
 import * as crewApi from "./crewApi";
 import { applyCrewEvent, initialCrewView, isCrewWorking, type CrewRunView } from "./crewReducer";
 
@@ -17,9 +18,9 @@ export const DEFAULT_REPLAY_SPEED: ReplaySpeed = 1;
 /** A recorded wait longer than this plays as this long (the product search takes minutes). */
 export const MAX_REPLAY_GAP_MS = 4000;
 /** Name of the auto version saved before a run changes the room. */
-export const BEFORE_CREW_VERSION = "Before design crew";
+export const BEFORE_CREW_VERSION = AUTO_REASONS.crew;
 /** Name of the auto version saved when replaying a run would discard edits made on top of its result. */
-export const BEFORE_CREW_REPLAY_VERSION = "Before crew replay";
+export const BEFORE_CREW_REPLAY_VERSION = AUTO_REASONS["crew-replay"];
 /**
  * Set in the browser's storage while a run that has changed the room is still going. The planner saves the room as
  * it changes but not the undo stack, so a page that dies mid-run reopens on a half-furnished room with no undo:
@@ -113,11 +114,6 @@ export function replaySchedule(events: ReadonlyArray<Pick<CrewEvent, "t">>, maxG
   });
 }
 
-function isTrace(v: unknown): v is CrewTrace {
-  const t = v as CrewTrace | null;
-  return !!t && typeof t === "object" && Array.isArray(t.events) && !!t.start && Array.isArray(t.start.items) && normalizeRoom(t.start.room) !== null;
-}
-
 const message = (e: unknown, fallback: string): string => (e instanceof Error && e.message ? e.message : fallback);
 const noop = () => {};
 
@@ -140,12 +136,9 @@ function showScene(scene: CrewScene): Design {
 }
 
 /** Keep the design the crew is about to replace as an auto version. Best effort: a version never blocks a run. */
-function saveAutoVersion(name: string): void {
+function saveAutoVersion(reason: "crew" | "crew-replay"): void {
   try {
-    const versions = useVersions.getState();
-    // autoSnapshot only knows its own reasons (and names); the closest is "chat", renamed to say what it is.
-    const v = versions.autoSnapshot("chat");
-    if (v) versions.renameVersion(v.id, name);
+    useVersions.getState().autoSnapshot(reason);
   } catch {
     // storage trouble: the undo step still covers the run
   }
@@ -236,7 +229,7 @@ export function createCrewStore(deps: Partial<CrewStoreDeps> = {}): UseBoundStor
     const checkpointOnce = (version = true) => {
       if (checkpointed) return;
       checkpointed = true;
-      if (version) saveAutoVersion(BEFORE_CREW_VERSION);
+      if (version) saveAutoVersion("crew");
       const p = usePlanner.getState();
       before = { room: p.room, items: p.items };
       p.checkpoint();
@@ -338,7 +331,7 @@ export function createCrewStore(deps: Partial<CrewStoreDeps> = {}): UseBoundStor
         liveRunId: rec?.runId ?? liveRunId,
         trace:
           rec && whole
-            ? { version: 1, id: rec.runId, title: rec.brief.text.slice(0, 80), recordedAt: new Date(timers.now()).toISOString(), source: "subscription", units: rec.units, brief: rec.brief, start: rec.start, events: rec.events }
+            ? makeTrace({ id: rec.runId, req: { brief: rec.brief, scene: rec.start, units: rec.units }, events: rec.events, source: "subscription", recordedAt: new Date(timers.now()).toISOString() })
             : null,
       };
       unsubscribe = null;
@@ -486,7 +479,7 @@ export function createCrewStore(deps: Partial<CrewStoreDeps> = {}): UseBoundStor
         // user changed on top of the run's result (the replay's checkpoint clears redo): keep it as a version.
         const p = usePlanner.getState();
         const undoing = onUndoStack();
-        if (undoing && shown && (p.room !== shown.room || p.items !== shown.items)) saveAutoVersion(BEFORE_CREW_REPLAY_VERSION);
+        if (undoing && shown && (p.room !== shown.room || p.items !== shown.items)) saveAutoVersion("crew-replay");
         undoToBefore();
         // (begin() also makes this trace the last run, so replaying again does not ask the server.)
         // Back at the run's own starting design, its "before" version is already there: not a second one.

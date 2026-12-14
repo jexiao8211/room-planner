@@ -11,7 +11,8 @@ import type { CrewBrief, CrewEvent, CrewEventBody, CrewReplayInfo, CrewStartRequ
 import { normalizeItem, normalizeRoom } from "../../src/state/validate";
 import { crewStyle } from "../../src/shared/crewStyles";
 import type { AiProvider } from "../provider";
-import { eventStamper, makeTrace, runCrew } from "./orchestrator";
+import { isTrace, makeTrace } from "../../src/shared/crewTrace";
+import { eventStamper, runCrew } from "./orchestrator";
 import { createSubscriptionRunner, type AgentRunner } from "./runner";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -92,10 +93,6 @@ export function parseStartRequest(body: unknown): CrewStartRequest {
   const items = rawItems.map(normalizeItem).filter((it): it is PlacedItem => !!it);
   const units: Units = body.units === "metric" ? "metric" : "imperial";
   return { brief, scene: { room, items }, units };
-}
-
-function isTrace(v: unknown): v is CrewTrace {
-  return isObj(v) && v.version === 1 && typeof v.id === "string" && Array.isArray(v.events) && isObj(v.start) && isObj(v.brief);
 }
 
 function readTrace(file: string): CrewTrace | null {

@@ -487,7 +487,7 @@ describe("one undo step", () => {
     vi.runAllTimers();
     const versions = useVersions.getState().versions;
     expect(versions).toHaveLength(1);
-    expect(versions[0]).toMatchObject({ name: BEFORE_CREW_VERSION, auto: true });
+    expect(versions[0]).toMatchObject({ name: BEFORE_CREW_VERSION, auto: true, reason: "crew" });
     expect(versions[0].items.map((i) => i.name)).toEqual(["Chair"]);
     expect(versions[0].room.name).toBe("My room");
   });

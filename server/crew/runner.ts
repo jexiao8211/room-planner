@@ -63,6 +63,8 @@ export interface AgentOutcome {
   turns: number;
   toolCalls: number;
   error?: string;
+  /** The failure is the account's (login, usage limit, hold): every agent of the run would fail the same way. */
+  account?: boolean;
 }
 
 export interface AgentRunner {
@@ -140,21 +142,23 @@ async function* userTurn(text: string): AsyncGenerator<SDKUserMessage> {
 const KNOWN_PROBLEMS = [AUTH_MESSAGE, LIMIT_MESSAGE, ACCOUNT_MESSAGE];
 
 /** Why a run with no usable result failed, in the user's words. Login / limit problems use the provider's messages. */
-function resultFailure(result: SDKResultMessage | undefined, messages: SDKMessage[]): string {
+type Failure = Pick<AgentOutcome, "error" | "account">;
+
+function resultFailure(result: SDKResultMessage | undefined, messages: SDKMessage[]): Failure {
   // resultError words its generic messages for the provider's phases; only its login / limit / account diagnosis is reused.
   const known = resultError("chat", result, messages).message;
-  if (KNOWN_PROBLEMS.includes(known)) return known;
-  if (!result) return "Claude Code ended without an answer.";
-  if (result.subtype === "error_max_structured_output_retries") return "Claude could not produce a valid structured answer.";
+  if (KNOWN_PROBLEMS.includes(known)) return { error: known, account: true };
+  if (!result) return { error: "Claude Code ended without an answer." };
+  if (result.subtype === "error_max_structured_output_retries") return { error: "Claude could not produce a valid structured answer." };
   const detail = result.subtype === "success" ? result.result : result.errors.join("; ");
-  return `The agent failed in the Claude Agent SDK${detail.trim() ? `: ${errorText(detail)}` : "."}`;
+  return { error: `The agent failed in the Claude Agent SDK${detail.trim() ? `: ${errorText(detail)}` : "."}` };
 }
 
-function thrownFailure(err: unknown, stderrTail: string): string {
+function thrownFailure(err: unknown, stderrTail: string): Failure {
   const known = thrownError("chat", err, stderrTail).message;
-  if (KNOWN_PROBLEMS.includes(known)) return known;
-  if ((err as { code?: string } | null)?.code === "ENOENT") return "Could not start Claude Code for the Agent SDK. Run npm install.";
-  return `The agent failed in the Claude Agent SDK: ${errorText(err)}`;
+  if (KNOWN_PROBLEMS.includes(known)) return { error: known, account: true };
+  if ((err as { code?: string } | null)?.code === "ENOENT") return { error: "Could not start Claude Code for the Agent SDK. Run npm install." };
+  return { error: `The agent failed in the Claude Agent SDK: ${errorText(err)}` };
 }
 
 export function createSubscriptionRunner(opts: SubscriptionRunnerOptions = {}): AgentRunner {
@@ -303,7 +307,7 @@ export function createSubscriptionRunner(opts: SubscriptionRunnerOptions = {}): 
     }
 
     if (signal.aborted) return finish("cancelled", { text: lastText });
-    if (thrown) return finish("failed", { text: lastText, error: thrownFailure(thrown.err, stderrTail) }, "threw");
+    if (thrown) return finish("failed", { text: lastText, ...thrownFailure(thrown.err, stderrTail) }, "threw");
     if (result?.subtype === "error_max_budget_usd") {
       return finish("budget", { text: lastText, error: `Hit its cost ceiling ($${spec.budgetUsd}) before finishing.` }, result.subtype);
     }
@@ -312,7 +316,7 @@ export function createSubscriptionRunner(opts: SubscriptionRunnerOptions = {}): 
     }
     if (!result || result.subtype !== "success" || result.is_error) {
       const how = result ? `${result.subtype}${result.is_error ? " (is_error)" : ""}` : "no result";
-      return finish("failed", { text: lastText, error: resultFailure(result, messages) }, how);
+      return finish("failed", { text: lastText, ...resultFailure(result, messages) }, how);
     }
     if (!spec.schema) return finish("done", { text: result.result.trim() || lastText }, "success");
 

@@ -4,10 +4,10 @@ import { z } from "zod";
 import type { PlacedItem, ProductCandidate, ProductSearchRequest, Room } from "../../src/shared/types";
 import type { CrewBrief, CrewEventBody, CrewPlan, CrewScene } from "../../src/shared/crewTypes";
 import { crewStyle } from "../../src/shared/crewStyles";
+import { LANE_COLORS } from "../../src/shared/crewLanes";
 import {
   AGENT_LIMITS,
   ConsultSchema,
-  LANE_COLORS,
   MAX_CONSULT_CHANGES,
   MAX_PIECES,
   MAX_PLAN_TRIES,

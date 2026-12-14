@@ -5,11 +5,12 @@
 import { memo, useMemo, useRef, type CSSProperties } from "react";
 import type { CrewPiece, CrewPlan, CrewScene, CrewZone } from "../../shared/crewTypes";
 import type { Opening, PlacedItem, Room } from "../../shared/types";
+import { LANE_COLORS } from "../../shared/crewLanes";
 import { useCrew } from "./crewStore";
 import { NEUTRAL_FLASH, shownDraft, shownFloorPlan, type CrewDraft, type Lane } from "./crewReducer";
 
 /** The designers' lane colors in zone order (CREW-SPEC): used until a zone's designer has started. */
-export const ZONE_COLORS = ["#2f9e6b", "#d9822b", "#3b82c4"];
+export const ZONE_COLORS: readonly string[] = LANE_COLORS.designers;
 
 /** A zone is tinted in the color of the lane that works in it. */
 export function zoneColor(zoneId: string, index: number, lanes: readonly Pick<Lane, "agent">[]): string {
