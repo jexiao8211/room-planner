@@ -883,6 +883,19 @@ describe("runCrew: building to the lead's floor plan", () => {
     expect(finished).toMatchObject({ status: "done", itemsAdded: 3, findingsOpen: 0 });
   });
 
+  it("every kept piece reaches its planned place, also when the lead's first moves are more than one call takes", async () => {
+    // Eleven stools along the south side, each to be turned and moved 40 cm north: 22 actions, and a call takes 20.
+    const stools = Array.from({ length: 11 }, (_, i) => kept(`u_stool${i}`, `Stool ${i + 1}`, -2.6 + 0.5 * i, 1.6, { w: 0.3, h: 0.45, d: 0.3 }));
+    const pieces = stools.map((st) => piece(st.name, st.position.x < 0 ? "Sleep zone" : "Work corner", st.position.x, 1.2, 0.3, 0.3, { rotationDeg: 90, existingId: st.id }));
+    const { events } = await play(onPlan({ ...PLAN, pieces: [BED, DESK, ...pieces] }), { items: stools });
+    const after = lastScene(events)!.items.filter((it) => it.id.startsWith("u_stool"));
+    expect(after).toHaveLength(11);
+    for (const it of after) {
+      expect([it.name, Math.round(it.position.z * 100)]).toEqual([it.name, 120]);
+      expect([it.name, Math.round(Math.abs(it.rotationY) * 100)]).toEqual([it.name, 157]);
+    }
+  });
+
   it("an item the plan lists as already in the room is moved to its planned place by the lead before the designers start", async () => {
     // The armchair stands in the middle of the floor, facing south; the plan puts it in the south-east corner, facing west.
     const armchair = kept("u_chair", "Armchair", 0.3, 0.5, { w: 0.8, h: 0.9, d: 0.8 });

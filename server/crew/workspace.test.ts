@@ -1074,3 +1074,27 @@ describe("a planned place outside the designer's own zone", () => {
     expect(items[0].position.x).toBeCloseTo(-0.5, 2);
   });
 });
+
+describe("limits of one call", () => {
+  it("stands every new piece on its planned place, also the thirteenth of one batch", () => {
+    const { ws } = setup({ items: [] });
+    const spots = Array.from({ length: 13 }, (_, i) => ({ x: -2.7 + 0.45 * (i % 6), z: -1.6 + 0.6 * Math.floor(i / 6) }));
+    const pieces: CrewPiece[] = spots.map((p, i) => ({ id: `piece-${i + 1}`, name: `Stool ${i + 1}`, zoneId: WEST.id, x: p.x, z: p.z, w: 0.3, d: 0.3, h: 0.45, rotationDeg: 90 }));
+    ws.setPlan({ concept: "", palette: [], zones: [WEST, EAST], tasks: [], pieces });
+    // The designer puts each one 20 cm south of its place, unturned.
+    const out = ws.apply(D1, pieces.map((p) => ({ type: "addShape", name: p.name, dims: { w: 0.3, h: 0.45, d: 0.3 }, color: "#888888", placement: { kind: "at", x: p.x, z: p.z + 0.2 } })));
+    expect(out.rejected).toBeUndefined();
+    const last = ws.snapshot().items.find((it) => it.name === "Stool 13")!;
+    expect(last.position.x).toBeCloseTo(spots[12].x, 2);
+    expect(last.position.z).toBeCloseTo(spots[12].z, 2);
+  });
+
+  it("does not say nothing is missing while a planned piece is", () => {
+    const { ws } = setup({ items: [] });
+    const pieces: CrewPiece[] = [{ id: "piece-1", name: "Bed", zoneId: WEST.id, x: -1.5, z: -1, w: 1.4, d: 2, h: 0.5, rotationDeg: 0 }];
+    const plan: CrewPlan = { concept: "", palette: [], zones: [WEST, EAST], tasks: [{ id: "t1", role: "designer", zoneId: WEST.id, title: "Sleep", goal: "", mustHave: ["bed"] }], pieces };
+    const r = ws.check(plan);
+    expect(r.findings.map((f) => f.id)).toContain("off-plan:piece-1:missing");
+    expect(r.passed).not.toContain("Nothing missing");
+  });
+});

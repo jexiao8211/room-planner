@@ -14,6 +14,7 @@
 // The harness rules live here: the run's budget, one agent failing never ending the run, and cancel.
 import type { CrewAgentInfo, CrewBrief, CrewEvent, CrewEventBody, CrewFinding, CrewPlan, CrewStartRequest, CrewTrace, RunEndStatus } from "../../src/shared/crewTypes";
 import type { AiProvider } from "../provider";
+import { CHAT_LIMITS } from "../schemas";
 import { ACCOUNT_MESSAGE, AUTH_MESSAGE, LIMIT_MESSAGE } from "../subscription";
 import {
   agentCtx,
@@ -377,7 +378,13 @@ export async function runCrew(req: CrewStartRequest, runId: string, deps: CrewDe
       if (turned) actions.push({ type: "rotate", itemId: it.id, degrees: p.rotationDeg, relative: false });
       if (turned || Math.hypot(it.position.x - p.x, it.position.z - p.z) > 0.02) actions.push({ type: "move", itemId: it.id, placement: { kind: "at", x: p.x, z: p.z } });
     }
-    if (actions.length) scene.apply(agentCtx(lead, thePlan), actions);
+    // One call takes CHAT_LIMITS.actions actions: a long list goes in several calls, a piece's turn and its move never apart.
+    for (let i = 0; i < actions.length; ) {
+      let n = Math.min(CHAT_LIMITS.actions, actions.length - i);
+      if (i + n < actions.length && (actions[i + n - 1] as { type?: string }).type === "rotate") n--;
+      scene.apply(agentCtx(lead, thePlan), actions.slice(i, i + n));
+      i += n;
+    }
     const roster = crewRoster(thePlan);
     const ctx: CrewContext = { ws: scene, brief, plan: thePlan, roster, emit: out };
     const lane = (id: string) => roster.find((a) => a.id === id)!;

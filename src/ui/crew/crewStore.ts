@@ -500,10 +500,10 @@ export function createCrewStore(deps: Partial<CrewStoreDeps> = {}): UseBoundStor
 
       undoRun: () => {
         // Nothing may set another scene after the undo.
-        if (isCrewWorking(get().view) || playback) {
-          stopFeed();
-          endView("cancelled");
-        }
+        const busy = isCrewWorking(get().view) || !!playback;
+        // Also a recording that is still loading: it must not start playing over the room the undo brought back.
+        stopFeed();
+        if (busy) endView("cancelled");
         undoToBefore();
       },
 

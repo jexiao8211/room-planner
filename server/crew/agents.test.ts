@@ -180,6 +180,8 @@ describe("normalizePlan", () => {
     // No cap from the lead: the budget is the cap; neither: no cap.
     expect(normalizePlan({ ...raw, shopping: { ...shopping, maxPrice: 0 } }, SCENE, { ...BRIEF, shop: true, budgetUsd: 250 }).shopping).toEqual({ query: "oak desk", forItemName: "desk", maxPrice: 250 });
     expect(normalizePlan({ ...raw, shopping: { ...shopping, maxPrice: 0 } }, SCENE, { ...BRIEF, shop: true }).shopping).toEqual({ query: "oak desk", forItemName: "desk" });
+    // A budget with cents is never rounded up.
+    expect(normalizePlan(raw, SCENE, { ...BRIEF, shop: true, budgetUsd: 300.8 }).shopping?.maxPrice).toBe(300.8);
     // The lead's way of saying "no product".
     expect(normalizePlan(raw.zones && { ...raw, shopping: { query: "", maxPrice: 0, forItemName: "" } }, SCENE, { ...BRIEF, shop: true }).shopping).toBeUndefined();
     expect(normalizePlan({ ...raw, shopping: { query: "a desk", maxPrice: 100, forItemName: "" } }, SCENE, { ...BRIEF, shop: true }).shopping).toBeUndefined();
@@ -517,6 +519,16 @@ describe("the shopper's tools", () => {
     const low = shop();
     await use(low.spec, "search_products", { query: "oak desk", maxPrice: 120 });
     expect(low.requests[0].maxPrice).toBe(120);
+  });
+
+  it("never places a product that costs more than the client's whole budget", async () => {
+    const { spec, designer, ws } = shop([candidate("c0", "Huge oak desk", 650, 1.6, 0.8)]);
+    await use(designer, "apply_actions", { actions: [box("Desk", 2, -1.5, 1.2, 0.6)] });
+    await use(spec, "search_products", { query: "oak desk", maxPrice: 300 });
+    const out = await use<{ placed: boolean; reason: string }>(spec, "place_product", { index: 0 });
+    expect(out.placed).toBe(false);
+    expect(out.reason).toContain("whole budget of $500");
+    expect(ws.snapshot().items.map((it) => it.name)).toEqual(["Desk"]);
   });
 
   it("places the chosen product where the placeholder stands, once", async () => {

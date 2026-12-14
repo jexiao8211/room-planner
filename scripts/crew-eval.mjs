@@ -67,7 +67,7 @@ const SCENARIOS = [
 ];
 
 async function runOne(sc) {
-  const brief = { text: sc.brief, shop, keepExisting: true, ...(sc.budgetUsd ? { budgetUsd: sc.budgetUsd } : {}), ...(sc.style ? { style: sc.style } : {}) };
+  const brief = { text: sc.brief, shop: sc.shop ?? shop, keepExisting: sc.keepExisting ?? true, ...(sc.budgetUsd ? { budgetUsd: sc.budgetUsd } : {}), ...(sc.style ? { style: sc.style } : {}) };
   const started = await fetch(`${API}/api/crew/runs`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ brief, scene: sc.scene, units: "metric" }) });
   const body = await started.json().catch(() => ({}));
   if (!started.ok || body.mode !== "live") throw new Error(`could not start a live run (${started.status}): ${JSON.stringify(body).slice(0, 200)}`);
@@ -118,7 +118,7 @@ fs.mkdirSync(out, { recursive: true });
 if (fromTrace) {
   const t = JSON.parse(fs.readFileSync(path.resolve(fromTrace), "utf8"));
   SCENARIOS.length = 0;
-  SCENARIOS.push({ id: "rerun", brief: t.brief.text, ...(t.brief.budgetUsd ? { budgetUsd: t.brief.budgetUsd } : {}), ...(t.brief.style ? { style: t.brief.style } : {}), scene: t.start });
+  SCENARIOS.push({ id: "rerun", brief: t.brief.text, shop: t.brief.shop === true, keepExisting: t.brief.keepExisting !== false, ...(t.brief.budgetUsd ? { budgetUsd: t.brief.budgetUsd } : {}), ...(t.brief.style ? { style: t.brief.style } : {}), scene: t.start });
 }
 const chosen = SCENARIOS.filter((s) => !only || s.id === only);
 if (!chosen.length) {

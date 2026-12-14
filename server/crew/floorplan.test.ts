@@ -121,6 +121,13 @@ describe("what the checks say about a draft", () => {
     expect(sameName(validateDraft(EMPTY, ZONES, fresh).problems)).toHaveLength(1);
   });
 
+  it("refuses a draft that both places and removes the same item", () => {
+    const chair = item("c1", "Old chair", 1.5, 1, 0.5, 0.5, 0.9);
+    const both = [piece("piece-1", chair.name, "zone-2", 1.5, 1, 0.5, 0.5, 0.9, 0, { existingId: chair.id })];
+    expect(validateDraft(scene([chair]), ZONES, both, [chair.id]).problems.join(" ")).toContain("both a piece of the plan and in removeExistingIds");
+    expect(validateDraft(scene([chair]), ZONES, both).problems.join(" ")).not.toContain("removeExistingIds");
+  });
+
   it("names the wall for any angle, also one past a full turn", () => {
     expect(facing(360)).toBe(facing(0));
     expect(facing(540)).toBe(facing(180));

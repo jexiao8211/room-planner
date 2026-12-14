@@ -27,6 +27,9 @@ describe("a top made of parts a few millimeters apart in height", () => {
     const steps = { dims: { w: 1, h: 1, d: 0.5 }, parts: [step(-0.34, 0.5), step(0, 0.508), step(0.34, 0.516)] };
     const levels = supportSurfaces(steps).filter((sf) => sf.kind !== "under");
     expect(levels.map((sf) => Math.round(sf.y * 1000)).sort()).toEqual([508, 516]);
+    // The same shelves listed middle one first: still two levels, none spanning more than a centimeter.
+    const shuffled = { ...steps, parts: [steps.parts[1], steps.parts[0], steps.parts[2]] };
+    expect(supportSurfaces(shuffled).filter((sf) => sf.kind !== "under").map((sf) => Math.round(sf.y * 1000)).sort()).toEqual([508, 516]);
   });
 
   it("takes a lamp: the pad on the desk top is the top, not something standing on it", () => {

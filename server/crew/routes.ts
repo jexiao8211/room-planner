@@ -35,6 +35,8 @@ export interface CrewRouterOptions {
 }
 
 export const MAX_ITEMS = 300;
+/** Doors and windows a room may have (each one is a pass over the floor grid in the checks). */
+export const MAX_OPENINGS = 40;
 /** The longest wall (m) a crew works on: the checks and the floor map grow with the floor's area. */
 export const MAX_ROOM_SIDE = 30;
 export const BRIEF_CHARS = { min: 3, max: 1000 } as const;
@@ -79,6 +81,8 @@ export function parseStartRequest(body: unknown): CrewStartRequest {
     ...(typeof body.brief.style === "string" && crewStyle(body.brief.style) ? { style: body.brief.style } : {}),
   };
   if (!isObj(body.scene)) throw new BadRequest("The request needs the room to design (scene).");
+  const openings = isObj(body.scene.room) ? body.scene.room.openings : undefined;
+  if (Array.isArray(openings) && openings.length > MAX_OPENINGS) throw new BadRequest(`The room has too many doors and windows for a crew run (limit ${MAX_OPENINGS}).`);
   const room = normalizeRoom(body.scene.room);
   if (!room) throw new BadRequest("The room in the request is not valid (it needs a width, depth and height).");
   if (Math.max(room.width, room.depth, room.height) > MAX_ROOM_SIDE) throw new BadRequest(`The room is too large for a crew run (limit ${MAX_ROOM_SIDE} m a side).`);
@@ -294,9 +298,11 @@ export function crewRouter(opts: CrewRouterOptions): Router {
       if (run.listeners.delete(write)) armIdle(run);
     };
     const write = (e: CrewEvent) => {
-      if (e.seq <= sent) return;
-      sent = e.seq;
-      res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`);
+      if (e.seq > sent) {
+        sent = e.seq;
+        res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`);
+      }
+      // The stream ends with the run, also for a listener whose cursor was already past this event.
       if (e.type === "run.finished") {
         leave();
         res.end();

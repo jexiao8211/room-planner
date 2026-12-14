@@ -644,7 +644,7 @@ Harness behaviour:
   style.
 - `keepExisting` is true unless the request says false.
 - The scene goes through `normalizeRoom` / `normalizeItem`, with at most `MAX_ITEMS` (300) items and no side
-  of the room over `MAX_ROOM_SIDE` (30 m).
+  of the room over `MAX_ROOM_SIDE` (30 m) and at most `MAX_OPENINGS` (40) doors and windows.
 
 A live run is cancelled when it has had no event-stream listener for `IDLE_MS` (30 s). A finished run's trace is
 written to `crew-traces/<runId>.json` (git-ignored; `CREW_TRACE_DIR` overrides). The server keeps its last 5
@@ -828,25 +828,25 @@ subscription usage.
 
   | File | Tests | What it covers |
   |---|---|---|
-  | `server/crew/workspace.test.ts` | 64 | Ownership, the lead's rights, zone rollback, allowed actions, notes, pieces stood on their planned place, the plan following the lead's changes |
+  | `server/crew/workspace.test.ts` | 66 | Ownership, the lead's rights, zone rollback, allowed actions, notes, pieces stood on their planned place, the plan following the lead's changes |
   | `server/crew/checks.test.ts` | 35 | Each check with a passing and a failing layout |
   | `server/crew/layout.test.ts` | 52 | Piece kinds, blocked use, tight paths, skew, coverage and its limit with kept furniture |
-  | `server/crew/floorplan.test.ts` | 69 | Draft scenes, draft problems, the floor map, matching, off-plan findings, routing, amended plans |
+  | `server/crew/floorplan.test.ts` | 70 | Draft scenes, draft problems, the floor map, matching, off-plan findings, routing, amended plans |
   | `server/crew/placement.test.ts` | 40 | Each placement rule, facing every wall |
-  | `server/crew/agents.test.ts` | 107 | Plan and piece normalizing, the roster, every agent's spec and tools, `try_layout`, `settlePlan`, the consultant's answer, the lead's second pass |
+  | `server/crew/agents.test.ts` | 108 | Plan and piece normalizing, the roster, every agent's spec and tools, `try_layout`, `settlePlan`, the consultant's answer, the lead's second pass |
   | `server/crew/clipSentences.test.ts` | 4 | Cutting a text at a sentence end |
   | `server/crew/prompts.test.ts` | 34 | What each user turn lists (the pieces, the floor map, who can be written to), the style guide for each agent, system prompts that stay static |
   | `server/crew/runner.test.ts` | 31 | Runner options on a fake SDK (cost safety, tool wiring, outcome mapping) |
   | `server/crew/scriptedRunner.test.ts` | 19 | The scripted runner |
-  | `server/crew/orchestrator.test.ts` | 64 | Phases in order, parallel designers, fix rounds, budget stop, cancel, one failing agent, building to the floor plan, the consultant, a brief with a style |
-  | `server/crew/routes.test.ts` | 39 | 400 / 409 / 503, style validation, replay mode on mock, SSE resume with `after`, idle stop, and the bundled sample replay telling its story |
+  | `server/crew/orchestrator.test.ts` | 65 | Phases in order, parallel designers, fix rounds, budget stop, cancel, one failing agent, building to the floor plan, the consultant, a brief with a style |
+  | `server/crew/routes.test.ts` | 40 | 400 / 409 / 503, style validation, replay mode on mock, SSE resume with `after`, idle stop, and the bundled sample replay telling its story |
   | `server/prompts.test.ts` | 5 | The chat prompt after the refactor |
   | `src/ui/crew/crewApi.test.ts` | 11 | The API client |
   | `src/ui/crew/crewReducer.test.ts` | 38 | The reducer, drafts and tries included |
-  | `src/ui/crew/crewStore.test.ts` | 53 | Live runs, replays, one undo step |
+  | `src/ui/crew/crewStore.test.ts` | 54 | Live runs, replays, one undo step |
   | `src/ui/crew/crewUi.test.ts` | 47 | The tab's and the dock's pure parts: the style picker, the floor-plan line, lane status, the mini-map's outlines |
 
-  That is 712 tests in these 17 files.
+  That is 719 tests in these 17 files.
 - E2E (`e2e/crew.spec.ts`, mock mode, 2 tests counted as `test(` calls): open the Crew tab, play the sample
   recording at 1×, 4× and 16×, the dock shows lanes, the room fills, the result card appears, "Undo the whole run"
   restores the starting room in one step; and a toolbar undo or a reload in the middle of a run.

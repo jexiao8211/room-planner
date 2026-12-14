@@ -235,6 +235,7 @@ describe("what a start request must hold", () => {
     ["no scene", { brief: START.brief }, "needs the room"],
     ["a room without a size", { ...START, scene: { room: { name: "?" }, items: [] } }, "room in the request is not valid"],
     ["a room 400 m wide", { ...START, scene: { room: { ...ROOM, width: 400 }, items: [] } }, "too large"],
+    ["a room with 41 doors", { ...START, scene: { room: { ...ROOM, openings: Array.from({ length: 41 }, (_, i) => ({ id: `d${i}`, kind: "door", wall: "north", offset: 1, width: 0.8, height: 2, sill: 0 })) }, items: [] } }, "too many doors and windows"],
     ["items that are not a list", { ...START, scene: { room: ROOM, items: "many" } }, "not a list"],
     ["more than 300 items", { ...START, scene: { room: ROOM, items: items(MAX_ITEMS + 1) } }, "too many items"],
   ])("refuses %s with 400", async (_name, body, message) => {

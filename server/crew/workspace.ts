@@ -6,7 +6,7 @@ import type { ChatAction, PlacedItem, ProductCandidate, Units } from "../../src/
 import type { CrewChip, CrewEventBody, CrewFinding, CrewPlan, CrewRole, CrewScene, CrewTask, CrewZone } from "../../src/shared/crewTypes";
 import { createPlannerStore, type PlannerState } from "../../src/state/store";
 import { buildChatScene } from "../../src/ui/chat/buildScene";
-import { chipStatus, executeActions, type ActionResult } from "../../src/ui/chat/executeActions";
+import { MAX_ACTIONS, chipStatus, executeActions, type ActionResult } from "../../src/ui/chat/executeActions";
 import { chatSceneJson } from "../prompts";
 import { sanitizeChatActions } from "../sanitizeChat";
 import { runChecks } from "./checks";
@@ -235,7 +235,8 @@ export class Workspace {
       const designerTasks = new Set(plan.tasks.filter((t) => t.role === "designer").map((t) => t.id));
       const hadMissing = findings.some((f) => f.kind === "missing-item");
       findings = findings.filter((f) => !(f.kind === "missing-item" && designerTasks.has(f.id.split(":")[1])));
-      if (hadMissing && !findings.some((f) => f.kind === "missing-item")) passed.push("Nothing missing");
+      const pieceMissing = built.findings.some((f) => f.id.endsWith(":missing"));
+      if (hadMissing && !pieceMissing && !findings.some((f) => f.kind === "missing-item")) passed.push("Nothing missing");
       findings = [...routeFindings(findings, plan, scene, built.matched, planCtx), ...built.findings];
       if (!built.findings.length) passed.push("Built to the floor plan");
     }
@@ -380,7 +381,9 @@ export class Workspace {
     const results = executeActions(allowed, { planner: this.store, idsOnly: true }).results.map(toChip);
     const unsnapped = this.store.getState();
     const snaps = this.planSnaps(agent, diffScenes(before, unsnapped).created);
-    if (snaps.length) executeActions(snaps as never, { planner: this.store, idsOnly: true });
+    // Turn-and-move pairs, as many whole pairs to a call as the executor takes.
+    const perCall = MAX_ACTIONS - (MAX_ACTIONS % 2);
+    for (let i = 0; i < snaps.length; i += perCall) executeActions(snaps.slice(i, i + perCall) as never, { planner: this.store, idsOnly: true });
     let diff = diffScenes(before, this.store.getState());
     let rejected = this.zoneBreach(agent, diff);
     // A planned place outside the designer's own zone (a plan that kept that problem) must not cost it the batch,

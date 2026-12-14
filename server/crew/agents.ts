@@ -414,7 +414,7 @@ function normalizeShopping(raw: unknown, brief: CrewBrief): CrewShoppingItem | n
   const asked = finite(raw.maxPrice) && raw.maxPrice > 0 ? raw.maxPrice : undefined;
   // One product can never cost more than the whole budget.
   const maxPrice = asked !== undefined && budget !== undefined ? Math.min(asked, budget) : (asked ?? budget);
-  return { query, forItemName, ...(maxPrice !== undefined ? { maxPrice: Math.round(maxPrice) } : {}) };
+  return { query, forItemName, ...(maxPrice !== undefined ? { maxPrice: Math.floor(maxPrice * 100) / 100 } : {}) };
 }
 
 /** The plan when the lead gave none: one zone, the whole room. */
@@ -855,6 +855,10 @@ export function shopperSpec(ctx: CrewContext, agent: AgentCtx, shopping: CrewSho
         const index = finite(args.index) ? Math.round(args.index) : -1;
         const candidate = found[index];
         if (!candidate) return json({ placed: false, reason: found.length ? `There is no candidate ${index}: the indexes run from 0 to ${found.length - 1}.` : "There are no search results to place." });
+        const budget = budgetOf(ctx.brief);
+        if (budget !== undefined && finite(candidate.price) && candidate.price > budget) {
+          return json({ placed: false, reason: `${candidate.name} costs $${candidate.price}, more than the client's whole budget of $${budget}: choose a candidate within it, or finish without a product.` });
+        }
         const placeholder = findPlaceholder(ctx, shopping.forItemName);
         // Without the placeholder there is no spot that is known to be free and right, and nobody could move the product afterwards.
         if (!placeholder) return json({ placed: false, reason: `No item named "${shopping.forItemName}" is in the room yet: the designers may still be placing it. Call get_scene and try once more; if it is still missing, finish without placing.` });

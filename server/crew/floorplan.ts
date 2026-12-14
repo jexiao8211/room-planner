@@ -85,6 +85,7 @@ export function validateDraft(start: CrewScene, zones: CrewZone[], pieces: CrewP
     const zone = zones.find((z) => z.id === p.zoneId);
     if (!zone) problems.push(`${p.name} names a zone that is not in the plan`);
     else if (!inZone(p, zone)) problems.push(`${p.name} is planned at x ${m2(p.x)}, z ${m2(p.z)}, outside its zone ${zone.name} (x ${m2(zone.rect.x1)} to ${m2(zone.rect.x2)}, z ${m2(zone.rect.z1)} to ${m2(zone.rect.z2)}): its designer cannot place it there`);
+    if (p.existingId && removeIds.includes(p.existingId)) problems.push(`${p.name} is both a piece of the plan and in removeExistingIds: keep it or remove it, not both`);
     if (p.existingId && !start.items.some((it) => it.id === p.existingId)) problems.push(`${p.name} names existingId "${p.existingId}", which is not an item in the room`);
     // Tall storage and a bed's head stand against a wall; anywhere else they cut the room in two.
     const item = scene.items.find((it) => it.id === (p.existingId ?? `plan:${p.id}`));

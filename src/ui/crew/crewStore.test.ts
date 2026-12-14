@@ -749,6 +749,19 @@ describe("replayLastRun", () => {
     expect(names()).toEqual(["Sofa", "Bed", "Desk"]);
   });
 
+  it("Undo while the recording is still loading: the replay never starts over the restored room", async () => {
+    let release = () => {};
+    const { crew } = await finishedLiveRun({ getCrewTrace: vi.fn(() => new Promise<never>((_, reject) => (release = () => reject(new ApiRequestError("No trace", 404))))) });
+    const replaying = crew.getState().replayLastRun();
+    crew.getState().undoRun();
+    expect(names()).toEqual(["Chair"]);
+    release();
+    await replaying;
+    vi.runAllTimers();
+    expect(names()).toEqual(["Chair"]);
+    expect(crew.getState().replay?.playing ?? false).toBe(false);
+  });
+
   it("falls back to the events this page saw when the server has no recording", async () => {
     const { crew } = await finishedLiveRun({ getCrewTrace: vi.fn(async () => Promise.reject(new ApiRequestError("No trace", 404))) });
     await crew.getState().replayLastRun();
