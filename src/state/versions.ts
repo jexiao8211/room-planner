@@ -25,6 +25,8 @@ export const MAX_NAME = 80;
 export const AUTO_REASONS = {
   "photo-build": "Before photo build",
   chat: "Before chat changes",
+  crew: "Before design crew",
+  "crew-replay": "Before crew replay",
   reset: "Before reset",
   import: "Before import",
   restore: "Before restoring",

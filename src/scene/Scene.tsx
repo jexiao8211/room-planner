@@ -15,6 +15,7 @@ import { Label } from "./Label";
 import { ThumbnailSource } from "./thumbnail";
 import { LightingRig, lightingAnim } from "./Lighting";
 import { WindowPopover } from "./WindowPopover";
+import { CrewOverlay } from "./CrewOverlay";
 import { cameraState, dragState, pointerState, wallOpacities } from "./debugState";
 
 /** Full-size 3D view of the room. Fills its parent element. */
@@ -48,6 +49,7 @@ export function Scene() {
           <RoomMesh />
           <RoomShadows />
           <Items />
+          <CrewOverlay />
           <RoomDimensionLabels />
           <CameraRig />
           <KeyboardShortcuts />

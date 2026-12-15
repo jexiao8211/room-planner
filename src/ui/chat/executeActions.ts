@@ -51,6 +51,11 @@ export interface ExecContext {
   camera?: (preset: CameraPresetName) => void;
   /** Design versions (saveVersion / restoreVersion, and the auto snapshot before a turn with >= 3 changes). */
   versions?: VersionsApi;
+  /**
+   * (Additive) Keys are item ids or refs of this call only, never names: the caller has resolved names already (the
+   * design crew, where a ref spelled like another agent's item's name must not reach that item).
+   */
+  idsOnly?: boolean;
 }
 
 /**
@@ -209,6 +214,7 @@ export function executeActions(actions: ChatAction[], ctx: ExecContext): ExecOut
     const ref = refs.get(key);
     if (ref && item(ref)) return ref;
     if (item(key)) return key;
+    if (ctx.idsOnly) return null;
     const lower = key.trim().toLowerCase();
     const byName = [...S().items].reverse().find((it) => it.name.trim().toLowerCase() === lower);
     return byName?.id ?? null;

@@ -17,7 +17,8 @@ export interface AiProvider {
   mode: "live" | "mock";
   kind: ProviderKind;
   roomFromPhotos(req: RoomFromPhotosRequest, signal?: AbortSignal): Promise<RoomFromPhotosResponse>;
-  searchProducts(req: ProductSearchRequest, signal?: AbortSignal): Promise<ProductSearchResponse>;
+  /** `onCost` (additive): called with what each paid step of the search cost in USD, when the provider knows it. */
+  searchProducts(req: ProductSearchRequest, signal?: AbortSignal, onCost?: (usd: number) => void): Promise<ProductSearchResponse>;
   /** One chat turn: a short reply plus sanitized actions for the browser to apply. */
   chat(req: ChatRequest, signal?: AbortSignal): Promise<ChatResponse>;
 }

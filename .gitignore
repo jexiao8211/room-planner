@@ -6,3 +6,4 @@ playwright-report/
 *.log
 release/
 .worktrees/
+crew-traces/

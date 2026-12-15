@@ -27,6 +27,7 @@ Claude API / Claude Agent SDK · Vitest · Playwright
   - [Everyday use: a stable release that updates itself](#everyday-use-a-stable-release-that-updates-itself)
 - [Using the app](#using-the-app)
   - [Chat](#chat)
+  - [Design crew](#design-crew)
   - [Building the room](#building-the-room)
   - [Adding and moving shapes](#adding-and-moving-shapes)
   - [Stacking and hanging](#stacking-and-hanging)
@@ -45,6 +46,10 @@ Claude API / Claude Agent SDK · Vitest · Playwright
 ## Features
 
 - **Room from photos.** One to three photos become an editable 3D room with doors, windows and furniture.
+- **Design crew.** One brief and an optional style, and a crew of Claude agents furnishes the room together while
+  you watch: a lead draws a floor plan and tests it in code, a feng shui consultant reviews it, a designer per zone
+  builds it in parallel, a stylist dresses it, a shopper finds one real product and an inspector sends problems
+  back to be fixed.
 - **Chat to edit.** "Put a monitor on the desk", "make the room 12 by 14 feet", "turn off the pendant". Each reply
   is one undo step.
 - **Real product search.** Claude searches the web, returns product cards with prices and sizes, and places your
@@ -164,7 +169,7 @@ before auto-update existed needs one manual reload; after that it updates itself
 
 ## Using the app
 
-The sidebar has four tabs: **Chat** (opens by default), **Room**, **Add** and **Find online**. The toolbar switches
+The sidebar has five tabs: **Chat** (opens by default), **Room**, **Add**, **Find online** and **Crew**. The toolbar switches
 between three views: **Iso** (corner), **Top** (plan) and **Eye** (eye level from the door).
 
 ### Chat
@@ -209,6 +214,78 @@ How replies work:
 - After **Preview** on a product card, "add it next to the desk" adds the previewed product.
 
 </details>
+
+### Design crew
+
+[![A crew run in the Cyberpunk style, played at three times its real speed: the floor plan, the consultant's review, two designers building at once, the stylist and the checks](docs/design-crew-demo.gif)](docs/design-crew-demo.mp4)
+
+*A real run in the Cyberpunk style, replayed at three times its speed. Click it for the full clip at normal speed (70 s).*
+
+Open the **Crew** tab, write one brief ("Home office that doubles as a guest room, warm, under $800"), pick a
+style if you want one, and press **Start the crew**. Several Claude agents then work on the same room, and a dock
+under the 3D view shows each one in its own lane as it works.
+
+![A recorded run in the plan phase: the consultant has asked the lead to move the wardrobe away from the door, and the lead is redrawing the floor plan](docs/screenshots/crew-live-plan.png)
+
+```mermaid
+flowchart TD
+    brief["Brief, with an optional style"] --> lead["Lead designer<br/>draws a floor plan and tests each draft in code"]
+    lead --> consultant["Feng shui consultant<br/>reads the tested plan"]
+    consultant -->|"asks for up to 3 changes"| revise["Lead redraws the plan<br/>used only if the code checks like it no less"]
+    consultant -->|"nothing to change"| plan["The plan<br/>zones, colors, every piece and its place"]
+    revise --> plan
+    plan --> designers["One designer per zone, all at once<br/>each builds its pieces of the plan"]
+    plan --> shopper["Shopper, if asked for<br/>finds one real product"]
+    designers --> dresser["Stylist<br/>rug, lamps, art, plants, lighting"]
+    dresser --> checks["Code checks, then the inspector"]
+    checks -->|"the layout itself does not work"| rework["Lead reworks the layout<br/>and the plan follows"]
+    checks -->|"any other problem"| owner["The agent that owns the item fixes it"]
+    rework --> checks
+    owner --> checks
+    checks -->|"nothing to fix, or 2 fix rounds used"| result["Final code check and the result"]
+    shopper -->|"one more fix round if the product stands in a neighbour"| result
+```
+
+- **A style, if you want one.** Ten style chips sit under the brief: Japandi, Mid-century, Dark academia,
+  Cyberpunk, Art deco, 70s lounge, Mediterranean, Urban jungle, Memphis pop and Industrial loft. A style sets the
+  wall and floor colors and the palette, and gives every agent a short guide to shapes, signature pieces and
+  lighting. **Any** leaves the look to your words. Where your words and the style disagree, your words win.
+  ![Six live runs, one per style: Cyberpunk, Art deco, Memphis pop, Urban jungle, 70s lounge and Industrial loft](docs/screenshots/crew-styles.png)
+- **A floor plan, tested before anyone builds.** The lead designer places every piece of furniture on a floor
+  plan and has the code check each draft; it is given 6 tries. Each try shows as outlines on the floor and on the
+  mini-map, red while the checks still complain, and the lead's lane lists what was wrong.
+- **A second opinion.** A feng shui consultant reads the tested plan against classic placement rules: can you
+  see the door from the bed, is your back to the door at the desk, does the sofa have something solid behind it. It asks
+  the lead for at most three moves, as notes you can read in both lanes. The lead redraws, and the new plan is
+  used only if the code checks find no more problems in it than in the first.
+- **One shared room with rules in code.** The server holds the room for the run. Each designer builds its zone's
+  pieces of the plan, and the app stands each new piece on its planned spot. An item belongs to the agent that
+  placed it; besides the lead, who owns the floor plan, nobody else may move it. A designer's furniture must
+  stand inside its own zone, and a call that breaks that is rolled back whole, with the reason sent back to the
+  agent. Furniture you already had stays (switch **Keep what's in the room** off to let the crew replace it); the
+  plan may give a kept piece a new place.
+- **Checks the agents cannot argue with.** Overlaps, blocked doors and windows, pieces nobody can walk to or
+  use, squeezed walkways, crooked pieces, too little open floor, things outside the room, anything built off the
+  plan, missing must-haves and the budget are computed in code. The inspector reads them and adds at most two
+  problems of its own. Each finding goes to whoever can fix it: the lead when the plan itself does not work,
+  otherwise the agent that owns the item.
+  ![A fix round: the inspector sends the lead back to rework the layout because the dresser nearly touches the foot of the bed. The consultant's lane shows the two rules it looked at and left, with its reasons](docs/screenshots/crew-live-fix.png)
+- **Agents talk to each other.** A designer can leave a note for another lane ("your chair is in my doorway"),
+  or for the lead when a planned piece cannot work where it is drawn. A note left while the room is being built
+  calls that agent back; a later one rides along with a fix.
+- **Caps.** Every agent has a spending cap and a step limit, and the run has a cap of its own ($5, or $8 with
+  the product search). **Cancel** stops every agent at once.
+- **One undo.** The whole run is a single undo step, and the room from before it is saved as the version
+  "Before design crew".
+- **Every run is recorded.** **Replay this run** plays it again at 1×, 4× or 16× without calling Claude. Three
+  real runs (one in the Cyberpunk style) and one scripted example are bundled, so the Crew tab also works in demo mode and with an API key:
+  it plays a recording in its own room, and one undo brings yours back. The scripted example plays the whole
+  flow above, from the picked style to a fix round.
+
+![The end of a recorded run with the product search on: the real daybed the shopper found, the result and all checks passing](docs/screenshots/crew-live-result.png)
+
+A live crew needs the Claude subscription provider; on an API key or in demo mode the Crew tab plays the bundled
+recordings instead. The full design is in [`CREW-SPEC.md`](CREW-SPEC.md).
 
 ### Building the room
 
@@ -391,6 +468,16 @@ Express 5 API (tsx) ── AiProvider ──┬── api: Claude API via @anthr
   anything invalid and never lets the reply claim a step it dropped; the browser (`src/ui/chat/executeActions.ts`)
   turns placements like "on the desk" or "north-east corner" into free spots and applies the whole reply as one undo
   step.
+- **Design crew.** `server/crew/` runs the agents through the Claude Agent SDK. Each one is a tool-using loop
+  with in-process tools. The lead has `try_layout`, which checks a draft floor plan in code. Designers, the
+  stylist and fix stints have `get_scene`, `apply_actions`, `check_layout` and `send_note`. The shopper and the
+  inspector have their own, and the consultant has none. The tools act on one planner store held by the server:
+  the same store, action sanitizer and executor the chat uses. The orchestrator (`orchestrator.ts`) runs the
+  phases. `floorplan.ts` judges the lead's drafts and holds the built room to the plan, `placement.ts` works out
+  what the consultant is shown, `workspace.ts` enforces ownership and zones, and `checks.ts` and `layout.ts` are
+  the layout checkers. The ten styles are data in `src/shared/crewStyles.ts`. Every event goes to the browser
+  over server-sent events, with a full scene snapshot whenever the room changes, so a recorded trace replays
+  through the same reducer. A scripted runner stands in for Claude in the tests.
 - **Mock mode.** `server/mock.ts` returns fixture rooms and a fixture catalog after a short delay, with the same
   response shapes, so the UI can't tell the difference except for the banner.
 
@@ -407,6 +494,21 @@ estimates, not a bill):
 | Room from one photo | 18.0 s | ~$0.04 |
 | Product search (Japanese hanging lamp, ceiling, max $200; 5 products) | 2 min 20 s | ~$0.83 |
 | Chat message | ~5–17 s | ~$0.02–$0.06 (first call after a prompt change up to $0.14) |
+
+Design crew runs, same path, 2026-12-12, one run each (`node scripts/crew-eval.mjs`). Every run includes the
+consultant's review; only the home office run has the product search on, which is most of that run's cost:
+
+| Brief | Style | Agents | Time | Cost | Result |
+|---|---|---|---|---|---|
+| Tiny studio for one: bed, desk and dining for two (two kept pieces in the way) | none | 6 | 2 min 52 s | ~$0.93 | all checks pass; the lead redrew the plan once for the consultant |
+| Home office that doubles as a guest room, warm, under $800 (product search on) | none | 6 | 3 min 5 s | ~$1.48 | all checks pass; one real product, $355.97 |
+| "This bedroom feels cramped": keep six pieces, rearrange, add a desk | none | 6 | 2 min 45 s | ~$0.89 | all checks pass after 1 fix round |
+| A bedroom for one person who games at night | Cyberpunk | 6 | 2 min 16 s | ~$0.83 | all checks pass |
+| A playful living room for friends | Memphis pop | 6 | 1 min 52 s | ~$0.71 | all checks pass |
+| A grown-up bedroom with a dressing corner | Art deco | 5 | 2 min 28 s | ~$0.77 | all checks pass |
+
+The first, second and fourth are the bundled recordings. The consultant's review took 5 to 18 s and $0.04 to $0.06
+in these runs; when it asks for changes, the lead's redraw adds about 17 s and $0.10.
 
 The API-key path has not been measured; expect a similar order of magnitude and check your Anthropic console after
 a few real runs.
@@ -455,6 +557,7 @@ higher-cost first chat call in each session likely includes writing the prompt c
 | `npm run typecheck` | `tsc --noEmit` (TypeScript 7) |
 | `npm test` | Vitest unit tests (`src/**`, `server/**`) |
 | `npm run build` | Typecheck + Vite build into `dist/` |
+| `node scripts/crew-eval.mjs` | Runs three fixed briefs through a live design crew and scores them (spends subscription usage; `--api`, `--only`, `--shop`; `--from-trace <file>` runs the brief and start room of a saved run again) |
 | `npm run e2e` | Playwright tests; starts its own mock-mode API and web server (ports 5173 and 8787 must be free) |
 
 ### Project layout
@@ -470,18 +573,25 @@ server/            Express API
   mockChat.ts      demo-mode chat: rule-based command parser
   sanitizeChat.ts  checks and clamps chat actions from any provider
   prompts.ts, schemas.ts, convert.ts, sanitize.ts, verify.ts
+  crew/            design crew: orchestrator, shared workspace and its rules, floor plan, layout checks,
+                   placement advice, agents and their tools, agent runner, prompts, routes; replays/ holds
+                   the bundled recordings
 src/
   shared/types.ts  API + data contract shared by client and server
+  shared/crew*.ts  design crew: the event contract (crewTypes.ts) and the ten styles (crewStyles.ts)
   state/           zustand store (undo/redo, persistence), design versions (versions.ts), import validation
   lib/             geometry, units parsing/formatting, presets
   scene/           R3F scene: room mesh, items, drag, camera rig, shortcuts
   ui/              sidebar tabs, inspector, toolbar, versions drawer, lighting control, auto-update, API client
     chat/          chat panel, chat store, action executor
+    crew/          Crew tab with the style picker, lanes dock, mini-map, run store and event reducer
 scripts/           dev.mjs (npm run dev / npm start), deploy-local.mjs (npm run deploy:local)
+                   crew-eval.mjs (live crew evals), make-crew-replay.ts (writes the scripted crew recording)
 release/           the published build that npm start serves (written only by deploy:local)
 e2e/               Playwright specs (mock mode) + fixtures
 docs/screenshots/  screenshots used above
 SPEC.md            original build spec
+CREW-SPEC.md       design crew spec
 ```
 
 ## Known limitations

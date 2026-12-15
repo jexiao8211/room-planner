@@ -576,15 +576,26 @@ export function supportSurfaces(s: Pick<PlacedItem, "dims" | "parts">): SupportS
   const boxes = partBoxes(s);
   const { w, d, h } = s.dims;
   const tops: SupportSurface[] = [];
+  // The lowest part of each surface: a part joins only while the whole surface stays within SAME_SURFACE from its
+  // lowest part to its highest, so a run of small steps stays steps in any order of parts.
+  const lowest = new Map<SupportSurface, number>();
   for (const b of boxes) {
     if (!b.flat || b.x1 - b.x0 < MIN_SURFACE || b.z1 - b.z0 < MIN_SURFACE || b.y1 <= 1e-3) continue;
-    const same = tops.find((t) => Math.abs(t.y - b.y1) < SAME_SURFACE);
+    const same = tops.find((t) => Math.max(t.y, b.y1) - Math.min(lowest.get(t)!, b.y1) < SAME_SURFACE);
     if (same) {
+      // One surface made of parts a few millimeters apart in height (a writing pad let into a desk top) is as
+      // high as its highest part: at a lower height that part would stand on it and leave room for nothing.
+      same.y = Math.max(same.y, b.y1);
+      lowest.set(same, Math.min(lowest.get(same)!, b.y1));
       same.x0 = Math.min(same.x0, b.x0);
       same.x1 = Math.max(same.x1, b.x1);
       same.z0 = Math.min(same.z0, b.z0);
       same.z1 = Math.max(same.z1, b.z1);
-    } else tops.push({ y: b.y1, kind: "level", x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 });
+    } else {
+      const top: SupportSurface = { y: b.y1, kind: "level", x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 };
+      lowest.set(top, b.y1);
+      tops.push(top);
+    }
   }
   const open = tops.filter((t) => gridIn(t.x0, t.x1, t.z0, t.z1).some((p) => clearanceIn(boxes, t.y, p.x, p.z) >= MIN_OPEN));
   open.sort((a, b) => b.y - a.y);
@@ -695,7 +706,17 @@ export function surfacesFor(
 export function surfaceAt(support: Pick<PlacedItem, "dims" | "parts">, y: number | undefined): SupportSurface | undefined {
   const all = supportSurfaces(support);
   if (y === undefined || Math.abs(y - support.dims.h) < SAME_SURFACE) return all.find((sf) => sf.kind === "top");
-  return all.find((sf) => Math.abs(sf.y - y) < SAME_SURFACE);
+  return all[nearestSurface(all, y)];
+}
+
+/** Index of the surface nearest to height y among those within SAME_SURFACE of it (two can be), or -1. */
+function nearestSurface(all: SupportSurface[], y: number): number {
+  let best = -1;
+  all.forEach((sf, i) => {
+    const off = Math.abs(sf.y - y);
+    if (off < SAME_SURFACE && (best < 0 || off < Math.abs(all[best].y - y))) best = i;
+  });
+  return best;
 }
 
 /** supportSurfaceY to store for a surface: absent for a surface at the support's full height (the default). */
@@ -742,7 +763,7 @@ export function surfaceNames(all: SupportSurface[]): string[] {
 /** The name (see surfaceNames) of the surface of `support` at height y (support frame). */
 export function surfaceName(support: Pick<PlacedItem, "dims" | "parts">, y: number): string {
   const all = supportSurfaces(support);
-  const k = all.findIndex((sf) => Math.abs(sf.y - y) < SAME_SURFACE);
+  const k = nearestSurface(all, y);
   return k < 0 ? "top" : surfaceNames(all)[k];
 }
 

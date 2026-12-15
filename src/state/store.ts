@@ -1,5 +1,6 @@
-import { create } from "zustand";
+import { create, type StateCreator } from "zustand";
 import { persist, createJSONStorage, type StateStorage } from "zustand/middleware";
+import { createStore, type StoreApi } from "zustand/vanilla";
 import type { Dims, LightSettings, Mount, PlacedItem, ProductCandidate, Room, ShapePart, Units, WallSide } from "../shared/types";
 import {
   attachToWall,
@@ -202,8 +203,12 @@ const safeLocalStorage: StateStorage = {
   },
 };
 
-export const usePlanner = create<PlannerState>()(
-  persist(
+/**
+ * The planner's state and actions, handed to `wrap` to make a store from: usePlanner adds persistence,
+ * createPlannerStore does not.
+ */
+function withPlannerState<S>(wrap: (creator: StateCreator<PlannerState>) => S): S {
+  return wrap(
     (set, get) => {
       /** Apply a mutation and record an undo step. */
       const commit = (fn: (s: PlannerState) => Partial<PlannerState>) =>
@@ -485,13 +490,24 @@ export const usePlanner = create<PlannerState>()(
         resetAll: () => commit(() => ({ room: defaultRoom(), items: [], selectedId: null, preview: null, previewTargetId: null })),
       };
     },
-    {
+  );
+}
+
+/** A planner store with no persistence (the crew's headless scene, tests). */
+export function createPlannerStore(initial?: Partial<Pick<PlannerState, "room" | "items" | "units">>): StoreApi<PlannerState> {
+  // The given plan is the starting state as it is: no undo step, nothing re-placed.
+  return createStore<PlannerState>()(withPlannerState((creator) => (set, get, api) => ({ ...creator(set, get, api), ...initial })));
+}
+
+export const usePlanner = create<PlannerState>()(
+  withPlannerState((creator) =>
+    persist(creator, {
       name: "room-planner-v1",
       storage: createJSONStorage(() => safeLocalStorage),
       partialize: (s) => ({ room: s.room, items: s.items, units: s.units }),
       // Never trust storage: a bad item there would otherwise crash the scene on every reload.
       merge: (persisted, current) => ({ ...current, ...normalizePersisted(persisted) }),
-    },
+    }),
   ),
 );
 

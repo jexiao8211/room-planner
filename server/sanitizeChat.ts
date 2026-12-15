@@ -337,7 +337,7 @@ function resultAt(v: unknown, results: NonNullable<ChatScene["lastResults"]>) {
 }
 
 type Result =
-  | { action: ChatAction; note?: string }
+  | { action: ChatAction; note?: string; /** Why the action's placement was dropped (with `note`). */ placementError?: string }
   /** `silent`: left out on purpose (e.g. a monitor moved together with its desk), not a failure. */
   | { error: string; type: string; reason: string; silent?: boolean };
 
@@ -368,10 +368,14 @@ function cleanAction(raw: unknown, ctx: Ctx, movedTogether: Map<string, ChatPlac
       if (mount) action.mount = mount;
       if (Array.isArray(raw.parts) && raw.parts.length) action.parts = sanitizeParts(raw.parts) as ShapePart[];
       let note: string | undefined;
+      let placementError: string | undefined;
       if (raw.placement !== undefined && raw.placement !== null) {
         const p = cleanPlacement(raw.placement, ctx, null, effectiveMount, dims ?? preset?.dims);
         if ("placement" in p) action.placement = p.placement;
-        else note = `addShape "${name}": placement dropped (${p.error})`;
+        else {
+          placementError = p.error;
+          note = `addShape "${name}": placement dropped (${p.error})`;
+        }
       }
       const known: Known = {
         name,
@@ -382,7 +386,7 @@ function cleanAction(raw: unknown, ctx: Ctx, movedTogether: Map<string, ChatPlac
       const ref = ctx.claimRef(raw.ref, known);
       if (ref) action.ref = ref;
       else ctx.track(action, known);
-      return { action, note };
+      return { action, note, placementError };
     }
     case "move": {
       const id = item();
@@ -455,10 +459,14 @@ function cleanAction(raw: unknown, ctx: Ctx, movedTogether: Map<string, ChatPlac
       const src = ctx.get(id)!;
       const action: Extract<ChatAction, { type: "duplicate" }> = { type: "duplicate", itemId: id };
       let note: string | undefined;
+      let placementError: string | undefined;
       if (raw.placement !== undefined && raw.placement !== null) {
         const p = cleanPlacement(raw.placement, ctx, null, src.mount, src.dims);
         if ("placement" in p) action.placement = p.placement;
-        else note = `duplicate: placement dropped (${p.error})`;
+        else {
+          placementError = p.error;
+          note = `duplicate: placement dropped (${p.error})`;
+        }
       }
       const known: Known = {
         name: src.name,
@@ -469,7 +477,7 @@ function cleanAction(raw: unknown, ctx: Ctx, movedTogether: Map<string, ChatPlac
       const ref = ctx.claimRef(raw.ref, known);
       if (ref) action.ref = ref;
       else ctx.track(action, known);
-      return { action, note };
+      return { action, note, placementError };
     }
     case "setRoom": {
       const raw2 = isObj(raw.patch) ? raw.patch : {};
@@ -705,6 +713,8 @@ export interface SanitizedActions {
   skipped: Array<{ type: string; reason: string }>;
   /** Placements that were dropped (the item is still added, at a spot the app picks). */
   placementsDropped: number;
+  /** (Additive) Which of `actions` lost their placement (addShape / duplicate), by index, and why. */
+  placementDrops: Array<{ index: number; reason: string }>;
 }
 
 /** Scene items the answer moves somewhere other than onto another item (their stacks travel with them), and where. */
@@ -759,6 +769,7 @@ export function sanitizeChatActions(raw: unknown, scene: ChatScene): SanitizedAc
   const dropped: string[] = [];
   const skipped: SanitizedActions["skipped"] = [];
   let placementsDropped = 0;
+  const placementDrops: SanitizedActions["placementDrops"] = [];
   const together = movedItems(list, scene);
   for (const a of list) {
     if (actions.length >= CHAT_LIMITS.actions) {
@@ -776,9 +787,10 @@ export function sanitizeChatActions(raw: unknown, scene: ChatScene): SanitizedAc
     if (res.note) {
       dropped.push(res.note);
       placementsDropped++;
+      if (res.placementError) placementDrops.push({ index: actions.length - 1, reason: res.placementError });
     }
   }
-  return { actions, dropped, skipped, placementsDropped };
+  return { actions, dropped, skipped, placementsDropped, placementDrops };
 }
 
 export interface SanitizedChat extends SanitizedActions {
