@@ -185,6 +185,7 @@ describe("normalizePlan", () => {
     // ...nor shaved by a cent (19.99 × 100 is 1998.9999999999998 in floating point); a part of a cent is cut off.
     expect(normalizePlan(raw, SCENE, { ...BRIEF, shop: true, budgetUsd: 19.99 }).shopping?.maxPrice).toBe(19.99);
     expect(normalizePlan(raw, SCENE, { ...BRIEF, shop: true, budgetUsd: 19.999 }).shopping?.maxPrice).toBe(19.99);
+    expect(normalizePlan(raw, SCENE, { ...BRIEF, shop: true, budgetUsd: 19.989999999 }).shopping?.maxPrice).toBe(19.98);
     // The lead's way of saying "no product".
     expect(normalizePlan(raw.zones && { ...raw, shopping: { query: "", maxPrice: 0, forItemName: "" } }, SCENE, { ...BRIEF, shop: true }).shopping).toBeUndefined();
     expect(normalizePlan({ ...raw, shopping: { query: "a desk", maxPrice: 100, forItemName: "" } }, SCENE, { ...BRIEF, shop: true }).shopping).toBeUndefined();
