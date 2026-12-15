@@ -12,6 +12,26 @@ const VERSIONS_KEY = "room-planner-versions-v1";
 // "nothing sits under the dock" check see the same view every time.
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
+/**
+ * Drops the replay to real time the moment its build phase starts, from inside the page. The mid-run checks need
+ * the designers still at work: at 4× that lasts under three seconds, and a click sent from the test can arrive
+ * later than that on a slow machine.
+ */
+async function realTimeFromBuild(page: Page) {
+  await expect(page.getByTestId("crew-phase")).toBeVisible();
+  await page.evaluate(() => {
+    const phase = document.querySelector<HTMLElement>('[data-testid="crew-phase"]')!;
+    const watch = new MutationObserver(() => check());
+    const check = () => {
+      if (phase.dataset.phase !== "build") return;
+      watch.disconnect();
+      document.querySelector<HTMLElement>('[data-testid="crew-speed-1"]')!.click();
+    };
+    watch.observe(phase, { attributes: true, attributeFilter: ["data-phase"] });
+    check();
+  });
+}
+
 /** What the planner holds, as the comparison of "the same room" needs it. */
 async function design(page: Page) {
   const { room, items } = await readStored(page);
@@ -66,18 +86,20 @@ test("design crew: a recorded run fills the room while its lanes play, and one u
   const dock = page.getByTestId("crew-dock");
   await expect(dock).toBeVisible();
   await expect(page.getByTestId("crew-mode")).toContainText("Replay");
-  // It opens at real time, the speed its story can be read at. (The test then watches at 4×.)
+  // It opens at real time, the speed its story can be read at. (The test then skips the planning at 4×.)
   await expect(page.getByTestId("crew-speed-1")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("crew-lane-lead")).toBeVisible();
+  await realTimeFromBuild(page);
   await page.getByTestId("crew-speed-4").click();
   // Both designers work at once, each in a lane of its own.
   await expect(page.getByTestId("crew-phase")).toHaveAttribute("data-phase", "build");
+  await expect(page.getByTestId("crew-speed-1")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("crew-lane-designer-1")).toBeVisible();
   await expect(page.getByTestId("crew-lane-designer-2")).toBeVisible();
   await expect(page.getByTestId("crew-minimap")).toBeVisible();
   // The recording brings its own room; the crew's furniture then arrives in it, item by item.
   // (Seven more: by then both designers have furniture standing, so the picture shows the two of them at work.)
-  await expect.poll(async () => (await readStored(page)).items.length, { intervals: [100] }).toBeGreaterThanOrEqual(trace.start.items.length + 7);
+  await expect.poll(async () => (await readStored(page)).items.length, { intervals: [100], timeout: 30_000 }).toBeGreaterThanOrEqual(trace.start.items.length + 7);
   await expect(page.getByTestId("crew-lane-designer-1").locator(".chat-chip").first()).toBeVisible();
   await expect(page.getByTestId("crew-lane-designer-2").locator(".chat-chip").first()).toBeVisible();
   await expect(page.getByTestId("crew-lane-designer-2")).toHaveAttribute("data-status", "working");
@@ -143,9 +165,10 @@ test("design crew: a toolbar undo or a reload in the middle of a run does not co
   const midRun = async () => {
     await page.getByTestId("tab-crew").click();
     await page.getByTestId("crew-start").click();
+    await realTimeFromBuild(page);
     await page.getByTestId("crew-speed-4").click();
     await expect(page.getByTestId("crew-phase")).toHaveAttribute("data-phase", "build");
-    await expect.poll(async () => (await readStored(page)).items.length, { intervals: [100] }).toBeGreaterThanOrEqual(4);
+    await expect.poll(async () => (await readStored(page)).items.length, { intervals: [100], timeout: 30_000 }).toBeGreaterThanOrEqual(4);
   };
 
   // ---- the toolbar's own undo, pressed while the crew works ----
