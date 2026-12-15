@@ -706,7 +706,17 @@ export function surfacesFor(
 export function surfaceAt(support: Pick<PlacedItem, "dims" | "parts">, y: number | undefined): SupportSurface | undefined {
   const all = supportSurfaces(support);
   if (y === undefined || Math.abs(y - support.dims.h) < SAME_SURFACE) return all.find((sf) => sf.kind === "top");
-  return all.find((sf) => Math.abs(sf.y - y) < SAME_SURFACE);
+  return all[nearestSurface(all, y)];
+}
+
+/** Index of the surface nearest to height y among those within SAME_SURFACE of it (two can be), or -1. */
+function nearestSurface(all: SupportSurface[], y: number): number {
+  let best = -1;
+  all.forEach((sf, i) => {
+    const off = Math.abs(sf.y - y);
+    if (off < SAME_SURFACE && (best < 0 || off < Math.abs(all[best].y - y))) best = i;
+  });
+  return best;
 }
 
 /** supportSurfaceY to store for a surface: absent for a surface at the support's full height (the default). */
@@ -753,7 +763,7 @@ export function surfaceNames(all: SupportSurface[]): string[] {
 /** The name (see surfaceNames) of the surface of `support` at height y (support frame). */
 export function surfaceName(support: Pick<PlacedItem, "dims" | "parts">, y: number): string {
   const all = supportSurfaces(support);
-  const k = all.findIndex((sf) => Math.abs(sf.y - y) < SAME_SURFACE);
+  const k = nearestSurface(all, y);
   return k < 0 ? "top" : surfaceNames(all)[k];
 }
 

@@ -227,7 +227,7 @@ export class Workspace {
     const base = runChecks(scene, ctx);
     const layout = runLayoutChecks(scene, ctx);
     let findings = [...base.findings, ...layout.findings];
-    const passed = [...base.passed, ...layout.passed];
+    let passed = [...base.passed, ...layout.passed];
     if (plan?.pieces?.length) {
       const planCtx = { ownerOf: ctx.ownerOf, aliasOf: ctx.aliasOf, designerOf: (zoneId: string) => [...this.agents.values()].find((a) => a.role === "designer" && a.zone?.id === zoneId)?.id };
       const built = checkPlan(plan, scene, planCtx);
@@ -236,7 +236,9 @@ export class Workspace {
       const hadMissing = findings.some((f) => f.kind === "missing-item");
       findings = findings.filter((f) => !(f.kind === "missing-item" && designerTasks.has(f.id.split(":")[1])));
       const pieceMissing = built.findings.some((f) => f.id.endsWith(":missing"));
-      if (hadMissing && !pieceMissing && !findings.some((f) => f.kind === "missing-item")) passed.push("Nothing missing");
+      // A planned piece nobody built is missing, whatever the check by name found (the client's own desk is not the new one).
+      if (pieceMissing) passed = passed.filter((name) => name !== "Nothing missing");
+      else if (hadMissing && !findings.some((f) => f.kind === "missing-item")) passed.push("Nothing missing");
       findings = [...routeFindings(findings, plan, scene, built.matched, planCtx), ...built.findings];
       if (!built.findings.length) passed.push("Built to the floor plan");
     }

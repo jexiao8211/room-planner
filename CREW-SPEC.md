@@ -828,7 +828,7 @@ subscription usage.
 
   | File | Tests | What it covers |
   |---|---|---|
-  | `server/crew/workspace.test.ts` | 66 | Ownership, the lead's rights, zone rollback, allowed actions, notes, pieces stood on their planned place, the plan following the lead's changes |
+  | `server/crew/workspace.test.ts` | 67 | Ownership, the lead's rights, zone rollback, allowed actions, notes, pieces stood on their planned place, the plan following the lead's changes |
   | `server/crew/checks.test.ts` | 35 | Each check with a passing and a failing layout |
   | `server/crew/layout.test.ts` | 52 | Piece kinds, blocked use, tight paths, skew, coverage and its limit with kept furniture |
   | `server/crew/floorplan.test.ts` | 70 | Draft scenes, draft problems, the floor map, matching, off-plan findings, routing, amended plans |
@@ -846,7 +846,7 @@ subscription usage.
   | `src/ui/crew/crewStore.test.ts` | 54 | Live runs, replays, one undo step |
   | `src/ui/crew/crewUi.test.ts` | 47 | The tab's and the dock's pure parts: the style picker, the floor-plan line, lane status, the mini-map's outlines |
 
-  That is 719 tests in these 17 files.
+  That is 720 tests in these 17 files.
 - E2E (`e2e/crew.spec.ts`, mock mode, 2 tests counted as `test(` calls): open the Crew tab, play the sample
   recording at 1×, 4× and 16×, the dock shows lanes, the room fills, the result card appears, "Undo the whole run"
   restores the starting room in one step; and a toolbar undo or a reload in the middle of a run.

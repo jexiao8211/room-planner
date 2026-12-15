@@ -406,7 +406,8 @@ function normalizeShopping(raw: unknown, brief: CrewBrief): CrewShoppingItem | n
   const asked = finite(raw.maxPrice) && raw.maxPrice > 0 ? raw.maxPrice : undefined;
   // One product can never cost more than the whole budget.
   const maxPrice = asked !== undefined && budget !== undefined ? Math.min(asked, budget) : (asked ?? budget);
-  return { query, forItemName, ...(maxPrice !== undefined ? { maxPrice: Math.floor(maxPrice * 100) / 100 } : {}) };
+  // Whole cents, never rounded up. (The nudge is for prices like 19.99, which × 100 is 1998.9999999999998.)
+  return { query, forItemName, ...(maxPrice !== undefined ? { maxPrice: Math.min(maxPrice, Math.floor(maxPrice * 100 + 1e-6) / 100) } : {}) };
 }
 
 /** The plan when the lead gave none: one zone, the whole room. */

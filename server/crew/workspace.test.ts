@@ -1097,4 +1097,14 @@ describe("limits of one call", () => {
     expect(r.findings.map((f) => f.id)).toContain("off-plan:piece-1:missing");
     expect(r.passed).not.toContain("Nothing missing");
   });
+
+  it("does not say nothing is missing when only the client's own piece carries the missing one's name", () => {
+    // The client keeps a desk; the plan draws a second, new one, and nobody has built it.
+    const { ws } = setup({ items: [userItem("u_desk", "Desk", -1.5, 1.2, { dims: { w: 1.2, h: 0.75, d: 0.6 } })] });
+    const pieces: CrewPiece[] = [{ id: "piece-1", name: "Desk", zoneId: EAST.id, x: 1.5, z: -1.2, w: 1.2, d: 0.6, h: 0.75, rotationDeg: 0 }];
+    const plan: CrewPlan = { concept: "", palette: [], zones: [WEST, EAST], tasks: [{ id: "t1", role: "designer", zoneId: EAST.id, title: "Work", goal: "", mustHave: ["desk"] }], pieces };
+    const r = ws.check(plan);
+    expect(r.findings.map((f) => f.id)).toContain("off-plan:piece-1:missing");
+    expect(r.passed).not.toContain("Nothing missing");
+  });
 });
