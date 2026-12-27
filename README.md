@@ -10,11 +10,13 @@ room before adding it at true scale.
 **Stack:** React 19 · three.js (@react-three/fiber + drei) · zustand · TypeScript · Vite · Express 5 ·
 Claude API / Claude Agent SDK · Vitest · Playwright
 
-![Chatting with the planner: resizing furniture to match a real bedroom, then putting a cat on the cat tower](docs/screenshots/chat-hero.png)
+![Chatting with the planner in a room built from one photo: a cat tower with a cat on its middle level, then evening light and a paper lantern over the side table](docs/screenshots/chat-hero.png)
 
 | Room from a photo | Product search results | Product placed |
 |---|---|---|
-| ![Room from photo](docs/screenshots/room-from-photo.png) | ![Search results](docs/screenshots/search-results.png) | ![Product placed](docs/screenshots/product-placed.png) |
+| ![Room from photo](docs/screenshots/live-room.png) | ![Search results](docs/screenshots/live-search.png) | ![Product placed](docs/screenshots/live-placed.png) |
+
+*Real Claude results, 2026-12-26, all from [one photo](https://commons.wikimedia.org/wiki/File:Room_with_1_Queen_Bed_-_Sonder_Rose_(Rotterdam)_2024-12-01.jpg) (CC0, Wikimedia Commons).*
 
 ## Contents
 
