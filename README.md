@@ -490,7 +490,7 @@ SPEC.md            original build spec
 
 - **Live mode is not covered by the automated tests.** Unit and E2E tests use mocks, stubbed fetch or a fake Agent
   SDK `query()` (the test setup blocks real Agent SDK calls). The subscription path was checked by hand through the
-  UI on 2026-10-03. The API-key path has not been checked against a real key.
+  UI on 2026-10-03 and again on 2026-12-26. The API-key path has not been checked against a real key.
 - **Subscription mode** depends on Claude Code's login and your plan's Agent SDK credit. Its `WebSearch` tool has no
   location setting, so the US-retailer preference comes from the prompt only.
 - **Room shape.** Estimates from photos are rough. The room is a rectangular box with flat-colored primitives, no
